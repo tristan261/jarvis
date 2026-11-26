@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>J.A.R.V.I.S.</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;800&family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="bg-grid"></div>
+<div id="bg-scan"></div>
+
+<!-- ===== Barre du haut : marque, horloge, indicateurs ===== -->
+<header id="topbar">
+  <div class="brand">J.A.R.V.I.S.<span>Just A Rather Very Intelligent System</span></div>
+  <div id="clock"><div id="clock-time">--:--:--</div><div id="clock-date"></div></div>
+  <div class="top-actions">
+    <span id="ind-mic" class="ind">MICRO</span>
+    <span id="ind-clap" class="ind">CLAP</span>
+    <span id="ind-cam" class="ind">MAIN</span>
+    <span id="ind-ai" class="ind">IA</span>
+    <button id="btn-settings" class="icon-btn" title="Réglages">⚙</button>
+  </div>
+</header>
+
+<!-- ===== Centre : arc reactor + dialogue ===== -->
+<main id="center">
+  <div id="reactor" class="state-offline">
+    <div class="ring r1"></div>
+    <div class="ring r2"></div>
+    <div class="ring r3"></div>
+    <div class="ring r4"></div>
+    <div class="ring r5"></div>
+    <div class="core"><div class="core-inner"></div></div>
+  </div>
+  <div id="status">HORS LIGNE</div>
+  <div id="hint">Frappez deux fois dans vos mains ou dites « Jarvis »</div>
+  <div id="transcript"></div>
+  <div id="interim"></div>
+</main>
+
+<!-- ===== Panneaux déplaçables (souris ou pincement) ===== -->
+<section class="panel" id="panel-weather">
+  <div class="panel-head"><span>MÉTÉO</span><span class="grip">⠿</span></div>
+  <div class="panel-body" id="weather-body"><div class="muted">En attente…</div></div>
+</section>
+
+<section class="panel" id="panel-notes">
+  <div class="panel-head"><span>NOTES</span><span class="grip">⠿</span></div>
+  <div class="panel-body">
+    <ol id="notes-list"></ol>
+    <form id="note-form" class="row"><input id="note-input" placeholder="Nouvelle note…" autocomplete="off"><button>+</button></form>
+  </div>
+</section>
+
+<section class="panel" id="panel-search">
+  <div class="panel-head"><span>RECHERCHE</span><span class="grip">⠿</span></div>
+  <div class="panel-body">
+    <form id="search-form" class="row"><input id="search-input" placeholder="Rechercher sur Google…" autocomplete="off"><button>➤</button></form>
+    <div class="quick">
+      <button data-url="https://www.youtube.com">YouTube</button>
+      <button data-url="https://www.google.com">Google</button>
+      <button data-url="https://mail.google.com">Gmail</button>
+      <button data-url="https://fr.wikipedia.org">Wikipédia</button>
+    </div>
+  </div>
+</section>
+
+<section class="panel" id="panel-timer">
+  <div class="panel-head"><span>MINUTEURS &amp; RAPPELS</span><span class="grip">⠿</span></div>
+  <div class="panel-body">
+    <div id="timers-list"></div>
+    <div class="quick">
+      <button data-min="1">1 min</button><button data-min="5">5 min</button>
+      <button data-min="10">10 min</button><button data-min="25">25 min</button>
+    </div>
+    <div class="sub">RAPPELS</div>
+    <ul id="reminders-list"></ul>
+  </div>
+</section>
+
+<!-- ===== Saisie clavier (secours) ===== -->
+<form id="cmd-form"><input id="cmd-input" placeholder="Ou tapez une commande pour Jarvis…" autocomplete="off"><button>➤</button></form>
+
+<!-- ===== Webcam + curseur main ===== -->
+<div id="hand-preview" class="hidden"><video id="cam" playsinline muted></video><canvas id="cam-canvas" width="320" height="240"></canvas></div>
+<div id="hand-cursor" class="hidden"><div class="dot"></div></div>
+
+<div id="toast"></div>
+
+<!-- ===== Écran de démarrage ===== -->
+<div id="boot" class="overlay">
+  <div class="card">
+    <div class="boot-logo">J.A.R.V.I.S.</div>
+    <p class="muted">Assistant vocal — Chrome sur PC</p>
+    <div id="boot-key-block">
+      <label>Clé API Claude (Anthropic)</label>
+      <input id="boot-key" type="password" placeholder="sk-ant-…" autocomplete="off">
+      <small class="muted">Créez-la sur console.anthropic.com → API Keys. Elle reste uniquement dans ce navigateur.</small>
+    </div>
+    <label>Votre ville (pour la météo)</label>
+    <input id="boot-city" placeholder="Paris" autocomplete="off">
+    <button id="boot-go" class="big">ACTIVER JARVIS</button>
+    <small class="muted">Chrome va vous demander l'accès au micro puis à la webcam : cliquez « Autoriser ».</small>
+    <div id="boot-error" class="error"></div>
+  </div>
+</div>
+
+<!-- ===== Réglages ===== -->
+<div id="settings" class="overlay hidden">
+  <div class="card wide">
+    <div class="card-title">RÉGLAGES</div>
+    <label>Clé API Claude</label>
+    <input id="set-key" type="password" placeholder="(inchangée)" autocomplete="off">
+    <label>Ville</label>
+    <input id="set-city" autocomplete="off">
+    <label>Sensibilité du double clap — seuil : <b id="set-thr-val"></b></label>
+    <input id="set-thr" type="range" min="0.05" max="0.9" step="0.01">
+    <div id="meter"><div id="meter-bar"></div><div id="meter-thr"></div></div>
+    <small class="muted">La barre montre le niveau du micro. Placez le seuil au-dessus du bruit ambiant et en dessous de vos claps. <span id="clap-test"></span></small>
+    <label>Voix</label>
+    <select id="set-voice"></select>
+    <label>Vitesse de la voix : <b id="set-rate-val"></b></label>
+    <input id="set-rate" type="range" min="0.7" max="1.4" step="0.05">
+    <label class="check"><input id="set-cam" type="checkbox"> Contrôle à la main (webcam)</label>
+    <div class="row gap">
+      <button id="set-test-voice">Tester la voix</button>
+      <button id="set-forget" class="danger">Effacer la mémoire</button>
+      <button id="set-delkey" class="danger">Supprimer la clé</button>
+    </div>
+    <div class="row gap end">
+      <button id="set-close">Fermer</button>
+      <button id="set-save" class="primary">Enregistrer</button>
+    </div>
+  </div>
+</div>
+
+<script src="js/storage.js"></script>
+<script src="js/hud.js"></script>
+<script src="js/voice.js"></script>
+<script src="js/recognition.js"></script>
+<script src="js/clap.js"></script>
+<script src="js/weather.js"></script>
+<script src="js/tools.js"></script>
+<script src="js/brain.js"></script>
+<script src="js/hands.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
