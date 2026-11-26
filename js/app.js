@@ -48,7 +48,7 @@ const Jarvis = {
     Weather.refresh();
     setInterval(() => Weather.refresh(), 15 * 60 * 1000);
     setInterval(() => { Timers.tick(); Reminders.tick(); this.checkWindow(); }, 500);
-    if (Store.get('apikey', '')) HUD.indicator('ai', true);
+    if (Store.get('groqkey', '')) HUD.indicator('ai', true);
 
     this.mode = 'standby';
     HUD.setState('standby');
@@ -141,7 +141,9 @@ const Jarvis = {
     } catch (e) {
       result = LocalBrain.handle(text);
       if (!result) {
-        if (e.message === 'NO_KEY') result = { reponse: 'Il me faut une clé API pour réfléchir, Monsieur. Ajoutez-la dans les réglages.', actions: [] };
+        if (e.message === 'NO_KEY') result = { reponse: 'Il me faut une clé API Groq pour réfléchir, Monsieur. Ajoutez-la dans les réglages.', actions: [] };
+        else if (e.message === 'RATE_LIMIT') result = { reponse: 'Je dois me reposer un instant, Monsieur.', actions: [] };
+        else if (e instanceof TypeError) { HUD.indicator('ai', 'err'); result = { reponse: 'Je n\u2019arrive pas à joindre mes serveurs, Monsieur. Vérifiez la connexion Internet.', actions: [] }; }
         else if (e.message === 'BAD_KEY') { HUD.indicator('ai', 'err'); result = { reponse: 'Votre clé API semble invalide, Monsieur. Vérifiez-la dans les réglages.', actions: [] }; }
         else { HUD.indicator('ai', 'err'); result = { reponse: 'Mes circuits rencontrent une difficulté, Monsieur. ' + e.message, actions: [] }; }
       }
@@ -188,7 +190,7 @@ const Settings = {
       Voice.speak('Bonjour Monsieur. Ma voix vous convient-elle, ou dois-je prendre des cours de diction ?');
     };
     $('#set-forget').onclick = () => { if (confirm('Effacer toute la mémoire des conversations ?')) { Memory.clear(); HUD.toast('Mémoire effacée.'); } };
-    $('#set-delkey').onclick = () => { if (confirm('Supprimer la clé API de ce navigateur ?')) { Store.del('apikey'); HUD.indicator('ai', false); HUD.toast('Clé supprimée.'); } };
+    $('#set-delkey').onclick = () => { if (confirm('Supprimer la clé API Groq de ce navigateur ?')) { Store.del('groqkey'); HUD.indicator('ai', false); HUD.toast('Clé supprimée.'); } };
     Clap.onSingle = () => { const s = $('#clap-test'); s.textContent = '👏 clap détecté !'; clearTimeout(this._ct); this._ct = setTimeout(() => (s.textContent = ''), 800); };
     // Vu-mètre en direct
     const meter = () => {
@@ -212,7 +214,7 @@ const Settings = {
   },
   open() {
     $('#set-key').value = '';
-    $('#set-key').placeholder = Store.get('apikey', '') ? '•••••• (enregistrée — laissez vide pour la garder)' : 'sk-ant-…';
+    $('#set-key').placeholder = Store.get('groqkey', '') ? '•••••• (enregistrée — laissez vide pour la garder)' : 'gsk_…';
     $('#set-city').value = Store.get('city', '');
     $('#set-thr').value = Clap.threshold = Store.get('clapThreshold', 0.35);
     $('#set-rate').value = Store.get('rate', 1.0);
@@ -225,7 +227,7 @@ const Settings = {
   close() { $('#settings').classList.add('hidden'); },
   save() {
     const key = $('#set-key').value.trim();
-    if (key) { Store.set('apikey', key); HUD.indicator('ai', true); }
+    if (key) { if (!key.startsWith('gsk_')) { HUD.toast('La clé Groq doit commencer par « gsk_ ».'); return; } Store.set('groqkey', key); HUD.indicator('ai', true); }
     const city = $('#set-city').value.trim();
     if (city !== Store.get('city', '')) { Store.set('city', city); Weather.refresh(); }
     const vname = $('#set-voice').value;
@@ -245,6 +247,7 @@ window.Settings = Settings;
 
 // ---------- Démarrage ----------
 window.addEventListener('DOMContentLoaded', () => {
+  Store.del('apikey'); // ancienne clé Claude, plus utilisée
   HUD.init();
   HUD.setState('offline');
   Settings.init();
@@ -264,7 +267,7 @@ window.addEventListener('DOMContentLoaded', () => {
   };
 
   // Écran de démarrage
-  const hasKey = !!Store.get('apikey', '');
+  const hasKey = !!Store.get('groqkey', '');
   if (hasKey) $('#boot-key').placeholder = '•••••• (déjà enregistrée)';
   $('#boot-city').value = Store.get('city', '');
   if (!/Chrome/.test(navigator.userAgent) || /Edg|OPR/.test(navigator.userAgent)) {
@@ -272,9 +275,9 @@ window.addEventListener('DOMContentLoaded', () => {
   }
   $('#boot-go').onclick = async () => {
     const key = $('#boot-key').value.trim();
-    if (!key && !hasKey) { $('#boot-error').textContent = 'Veuillez saisir votre clé API Claude.'; return; }
-    if (key && !key.startsWith('sk-ant-')) { $('#boot-error').textContent = 'La clé doit commencer par « sk-ant- ».'; return; }
-    if (key) Store.set('apikey', key);
+    if (!key && !hasKey) { $('#boot-error').textContent = 'Veuillez saisir votre clé API Groq.'; return; }
+    if (key && !key.startsWith('gsk_')) { $('#boot-error').textContent = 'La clé Groq doit commencer par « gsk_ ».'; return; }
+    if (key) Store.set('groqkey', key);
     Store.set('city', $('#boot-city').value.trim());
     $('#boot').classList.add('hidden');
     await Jarvis.activate();

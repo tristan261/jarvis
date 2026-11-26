@@ -1,8 +1,8 @@
-// Cerveau de Jarvis : API Claude appelée directement depuis la page + mémoire.
+// Cerveau de Jarvis : API Groq (gratuite, compatible OpenAI) appelée depuis la page + mémoire.
 
 // ---------- Mémoire (localStorage) ----------
 const Memory = {
-  MAX_MESSAGES: 40,
+  MAX_MESSAGES: 24,
   history() { return Store.get('history', []); },
   facts() { return Store.get('facts', []); },
   addExchange(user, assistant) {
@@ -20,32 +20,11 @@ const Memory = {
   clear() { Store.del('history'); Store.del('facts'); }
 };
 
-// ---------- Appel à Claude ----------
+// ---------- Appel à Groq (API gratuite, compatible OpenAI) ----------
 const Brain = {
-  MODEL: 'claude-opus-5-5',
-
-  SCHEMA: {
-    type: 'object',
-    properties: {
-      reponse: { type: 'string', description: 'Ce que Jarvis dit à voix haute.' },
-      actions: {
-        type: 'array',
-        items: {
-          type: 'object',
-          properties: {
-            type: { type: 'string', enum: ['ouvrir_site', 'recherche', 'minuteur', 'annuler_minuteurs', 'rappel', 'supprimer_rappels', 'note', 'supprimer_note', 'meteo', 'memoriser', 'oublier', 'veille'] },
-            url: { type: 'string' },
-            secondes: { type: 'integer' },
-            texte: { type: 'string' }
-          },
-          required: ['type', 'url', 'secondes', 'texte'],
-          additionalProperties: false
-        }
-      }
-    },
-    required: ['reponse', 'actions'],
-    additionalProperties: false
-  },
+  URL: 'https://api.groq.com/openai/v1/chat/completions',
+  MODELS: ['llama-3.3-70b-versatile', 'openai/gpt-oss-120b'], // le 2e sert de secours si le 1er est retiré
+  ACTIONS: ['ouvrir_site', 'recherche', 'minuteur', 'annuler_minuteurs', 'rappel', 'supprimer_rappels', 'note', 'supprimer_note', 'meteo', 'memoriser', 'oublier', 'veille'],
 
   systemPrompt() {
     const now = new Date();
@@ -58,7 +37,10 @@ PERSONNALITÉ
 - Vos réponses sont LUES À VOIX HAUTE : une ou deux phrases courtes. Pas de listes, pas de markdown, pas d'emoji, pas d'URL dans la réponse. Écrivez les heures et les nombres de façon naturelle à l'oral.
 - Si une action est effectuée, confirmez-la brièvement (avec éventuellement une pointe d'esprit).
 
-ACTIONS (champ "actions" ; tableau vide s'il n'y en a pas ; pour les champs inutilisés mettez url "", secondes 0, texte "")
+FORMAT DE RÉPONSE : répondez UNIQUEMENT avec un objet JSON valide, sans texte autour, de la forme :
+{"reponse": "ce que vous dites à voix haute", "actions": [{"type": "...", "url": "", "secondes": 0, "texte": ""}]}
+
+ACTIONS (champ "actions" ; tableau vide [] s'il n'y en a pas ; pour les champs inutilisés mettez url "", secondes 0, texte "")
 - ouvrir_site : url = adresse complète en https. Exemples : YouTube https://www.youtube.com, une recherche YouTube https://www.youtube.com/results?search_query=..., Google https://www.google.com.
 - recherche : texte = la requête à chercher sur Google.
 - minuteur : secondes = durée, texte = libellé court (ex. « pâtes »).
@@ -82,51 +64,62 @@ CONTEXTE ACTUEL
 - Ce que vous savez de Monsieur : ${facts.length ? facts.join(' ; ') : 'rien de particulier pour l’instant'}`;
   },
 
+  async call(model, messages, key) {
+    return fetch(this.URL, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: 'Bearer ' + key },
+      body: JSON.stringify({ model, messages, temperature: 0.6, max_tokens: 700, response_format: { type: 'json_object' } })
+    });
+  },
+
+  // Nettoie la réponse JSON du modèle
+  normalize(out) {
+    if (!out || typeof out !== 'object') return null;
+    const actions = Array.isArray(out.actions) ? out.actions : [];
+    return {
+      reponse: String(out.reponse || out.response || '').trim(),
+      actions: actions.filter((a) => a && this.ACTIONS.includes(a.type)).map((a) => ({
+        type: a.type, url: String(a.url || ''), secondes: Math.max(0, parseInt(a.secondes, 10) || 0), texte: String(a.texte ?? '')
+      }))
+    };
+  },
+
   async ask(userText) {
-    const key = Store.get('apikey', '');
+    const key = Store.get('groqkey', '');
     if (!key) throw new Error('NO_KEY');
-    const messages = Memory.history().concat([{ role: 'user', content: userText }]);
-    const body = {
-      model: this.MODEL,
-      max_tokens: 4000,
-      system: this.systemPrompt(),
-      messages,
-      output_config: { effort: 'low', format: { type: 'json_schema', schema: this.SCHEMA } },
-      fallbacks: 'default'
-    };
-    const headers = {
-      'content-type': 'application/json',
-      'x-api-key': key,
-      'anthropic-version': '2023-06-01',
-      'anthropic-beta': 'server-side-fallback-2026-07-01',
-      'anthropic-dangerous-direct-browser-access': 'true'
-    };
-    let res = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers, body: JSON.stringify(body) });
-    // Si le repli automatique n'est pas accepté sur ce compte, on réessaie sans.
-    if (res.status === 400) {
-      const txt = await res.text();
-      if (/fallback/i.test(txt)) {
-        delete body.fallbacks; delete headers['anthropic-beta'];
-        res = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers, body: JSON.stringify(body) });
-      } else throw new Error('API 400 : ' + txt.slice(0, 200));
+    const messages = [{ role: 'system', content: this.systemPrompt() }]
+      .concat(Memory.history(), [{ role: 'user', content: userText }]);
+
+    let res, txt = '';
+    for (const model of this.MODELS) {
+      res = await this.call(model, messages, key);
+      if (res.ok) break;
+      txt = await res.text();
+      // Réponse JSON mal formée : on réessaie une fois avec le même modèle
+      if (res.status === 400 && /json_validate_failed/.test(txt)) {
+        res = await this.call(model, messages, key);
+        if (res.ok) break;
+        txt = await res.text();
+      }
+      // Modèle retiré ou introuvable : on passe au modèle de secours
+      if (!(res.status === 404 || /model_not_found|decommissioned|does not exist/i.test(txt))) break;
     }
     if (!res.ok) {
-      const txt = await res.text();
       if (res.status === 401) throw new Error('BAD_KEY');
-      if (res.status === 429) throw new Error('Trop de requêtes, l’API demande un peu de patience.');
-      if (res.status === 402 || /credit|billing/i.test(txt)) throw new Error('Crédit API insuffisant sur votre compte Anthropic.');
+      if (res.status === 429 || res.status === 413 || /rate_limit|quota/i.test(txt)) throw new Error('RATE_LIMIT');
+      if (res.status >= 500) throw new Error('RATE_LIMIT'); // serveurs Groq saturés
       throw new Error('API ' + res.status + ' : ' + txt.slice(0, 160));
     }
     const data = await res.json();
     HUD.indicator('ai', true);
-    if (data.stop_reason === 'refusal') {
-      return { reponse: 'Je crains de devoir décliner cette demande, Monsieur.', actions: [] };
+    const content = (data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content) || '';
+    let out = null;
+    try { out = this.normalize(JSON.parse(content)); }
+    catch (e) {
+      const m = content.match(/\{[\s\S]*\}/);
+      try { out = m && this.normalize(JSON.parse(m[0])); } catch (e2) { out = null; }
     }
-    const textBlock = (data.content || []).find((b) => b.type === 'text');
-    let out;
-    try { out = JSON.parse(textBlock.text); }
-    catch (e) { out = { reponse: textBlock ? textBlock.text : 'Je n’ai pas saisi, Monsieur.', actions: [] }; }
-    if (!out.actions) out.actions = [];
+    if (!out || !out.reponse) out = { reponse: content.replace(/[{}"]/g, '').trim() || 'Je n\u2019ai pas saisi, Monsieur.', actions: out ? out.actions : [] };
     Memory.addExchange(userText, out.reponse);
     return out;
   }
