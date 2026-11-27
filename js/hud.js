@@ -77,7 +77,11 @@ const HUD = {
     if (extra) div.appendChild(extra);
     this.transcript.appendChild(div);
     while (this.transcript.children.length > 8) this.transcript.firstChild.remove();
+    return div;
   },
+
+  // Pulsation immédiate du réacteur (feedback « bien reçu »)
+  pulse() { this.speakBump = 0.9; this.level = Math.max(this.level, 0.8); },
 
   interim(text) { this.interimEl.textContent = text ? '« ' + text + ' »' : ''; },
 

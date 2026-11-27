@@ -9,6 +9,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="preconnect" href="https://api.groq.com" crossorigin>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;800&family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -167,6 +168,7 @@
   <div class="boot-pct" id="boot-pct">0 %</div>
 </div>
 
+<div id="debug-chrono" class="hidden"></div>
 <div id="flash"></div>
 <div id="toast"></div>
 
@@ -211,6 +213,7 @@
     <input id="set-rate" type="range" min="0.7" max="1.4" step="0.05">
     <label class="check"><input id="set-cam" type="checkbox"> Contrôle à la main (webcam)</label>
     <label class="check"><input id="set-face" type="checkbox"> Détection de présence (« Bon retour, Monsieur »)</label>
+    <label class="check"><input id="set-debug" type="checkbox"> Chrono de debug (temps de réponse)</label>
     <div class="row gap">
       <button id="set-test-voice">Tester la voix</button>
       <button id="set-install" class="hidden">Installer l'application</button>

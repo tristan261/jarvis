@@ -28,7 +28,7 @@ const Jarvis = {
 
     // 2. Reconnaissance vocale
     if (Ears.init()) {
-      Ears.onFinal = (t) => this.onHeard(t);
+      Ears.onFinal = (t, tEnd) => this.onHeard(t, tEnd);
       Ears.onInterim = (t) => { HUD.interim(t); if (this.mode === 'standby' && WAKE_RE.test(t)) HUD.setState('listening'); };
       Ears.start();
     } else {
@@ -46,6 +46,8 @@ const Jarvis = {
     setInterval(() => Weather.refresh(), 15 * 60 * 1000);
     setInterval(() => { Timers.tick(); Reminders.tick(); Jobs.tick(); this.checkWindow(); }, 500);
     if (Store.get('groqkey', '')) HUD.indicator('ai', true);
+    Brain.warmup();          // ouvre la connexion Groq à l'avance
+    Voice.warmup();          // charge le moteur vocal à l'avance
 
     this.mode = 'standby';
     View.set('sleep');
@@ -129,7 +131,7 @@ const Jarvis = {
   },
 
   // ---------- Écoute ----------
-  onHeard(text) {
+  onHeard(text, tEnd) {
     HUD.interim('');
     if (this.busy || Voice.speaking || this.waking) return;
     const m = text.match(WAKE_RE);
@@ -138,38 +140,68 @@ const Jarvis = {
       const rest = (text.slice(0, m.index) + ' ' + text.slice(m.index + m[0].length)).replace(/^[\s,.!?]+|[\s,]+$/g, '').replace(/^(hey|hé|eh|ok|dis|salut|bonjour)\s*[,!]?\s*/i, '').trim();
       if (rest.length > 2) {
         if (View.current === 'sleep' && !/^(d[ée]sactive|deactivate)/i.test(rest)) this.wake(rest);
-        else { this.goActive(); this.handle(rest); }
+        else { this.goActive(); this.handle(rest, tEnd); }
       } else this.wake();
     } else if (active && View.current !== 'sleep') {
-      this.handle(text);
+      this.handle(text, tEnd);
     } else if (this.mode === 'standby') {
       HUD.setState('standby');
     }
   },
 
   // ---------- Traitement d'une commande ----------
-  async handle(text) {
+  // 1. accusé de réception immédiat (son + pulsation)  2. commande locale instantanée si possible
+  // 3. sinon Groq en streaming : Jarvis parle dès la 1re phrase reçue et enchaîne les suivantes.
+  async handle(text, tEnd) {
     if (this.busy) return;
     this.busy = true;
+    Debug.begin(tEnd, text);
+    Sound.ack(); HUD.pulse();
     HUD.log('user', text);
     HUD.setState('thinking');
-    let result = Intents.match(text);          // commandes locales instantanées
-    if (!result) {
-      try { result = await Brain.ask(text); }   // sinon : cerveau Groq
-      catch (e) {
-        result = LocalBrain.handle(text);
-        if (!result) {
-          if (e.message !== 'RATE_LIMIT' && e.message !== 'NO_KEY') HUD.indicator('ai', 'err');
-          result = { reponse: errorSpeech(e), actions: [] };
-        }
+
+    const local = Intents.match(text);
+    if (local) {
+      Debug.mark('reply', 'local');
+      const followUps = await runActions(local.actions);
+      this.busy = false;
+      const spoken = [local.reponse, ...followUps].filter(Boolean).join(' ') || 'Bien, Monsieur.';
+      Memory.addExchange(text, spoken);
+      await this.say(spoken);
+    } else {
+      await this.streamReply(text);
+    }
+    if (this.sleepAfterSpeech) { this.sleepAfterSpeech = false; await this.deactivate(); }
+  },
+
+  async streamReply(text) {
+    let line = null, started = false, spokenAll = [];
+    const vs = Voice.stream(() => Debug.mark('voice'));
+    const out = (sentence) => {
+      if (!sentence) return;
+      if (!started) { started = true; HUD.setState('speaking'); Ears.pause(); Clap.muted = true; line = HUD.log('jarvis', ''); }
+      line.appendChild(document.createTextNode((spokenAll.length ? ' ' : '') + sentence));
+      spokenAll.push(sentence);
+      vs.push(sentence);
+    };
+    try {
+      const r = await Brain.ask(text, { onFirst: (model) => Debug.mark('reply', model), onSentence: out });
+      const followUps = await runActions(r.actions);
+      followUps.forEach(out);
+    } catch (e) {
+      Debug.mark('reply', 'erreur');
+      const fb = LocalBrain.handle(text);
+      if (fb) { (await runActions(fb.actions)).forEach(out); out(fb.reponse); }
+      else {
+        if (e.message !== 'RATE_LIMIT' && e.message !== 'NO_KEY') HUD.indicator('ai', 'err');
+        out(errorSpeech(e));
       }
     }
-    const followUps = await runActions(result.actions);
+    if (!spokenAll.length) out('Bien, Monsieur.');
     this.busy = false;
-    const spoken = [result.reponse, ...followUps].filter(Boolean).join(' ');
-    if (spoken) Memory.addExchange(text, spoken);
-    await this.say(spoken || 'Bien, Monsieur.');
-    if (this.sleepAfterSpeech) { this.sleepAfterSpeech = false; await this.deactivate(); }
+    Memory.addExchange(text, spokenAll.join(' '));
+    await vs.close();
+    this.afterSpeech();
   },
 
   // ---------- Parole ----------
@@ -178,7 +210,11 @@ const Jarvis = {
     HUD.setState('speaking');
     Ears.pause();
     Clap.muted = true;
-    await Voice.speak(text);
+    await Voice.speak(text, () => Debug.mark('voice'));
+    this.afterSpeech();
+  },
+
+  afterSpeech() {
     Clap.muted = false;
     Ears.resume();
     if (this.mode === 'active') { this.activeUntil = Date.now() + this.ACTIVE_MS; HUD.setState('listening'); }
@@ -192,6 +228,40 @@ const Jarvis = {
   },
 
   pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+};
+
+// ---------- Chrono de debug : où passe le temps ? ----------
+// fin de parole → texte reconnu → 1re réponse (Groq ou locale) → début de la voix
+const Debug = {
+  enabled: Store.get('debugChrono', false),
+  cur: null,
+  history: [],
+  begin(tEnd, text) {
+    const now = performance.now();
+    this.cur = { text, end: tEnd || now, recog: now, reply: null, src: '', voice: null };
+    this.history.unshift(this.cur); this.history = this.history.slice(0, 5);
+  },
+  mark(what, info) {
+    const c = this.cur; if (!c) return;
+    const now = performance.now();
+    if (what === 'reply' && c.reply === null) { c.reply = now; c.src = info || ''; this.render(); }
+    if (what === 'voice' && c.voice === null) { c.voice = now; this.render(); this.cur = null; }
+  },
+  fmt(ms) { return ms == null ? '—' : (ms / 1000).toFixed(2) + ' s'; },
+  render() {
+    const el = $('#debug-chrono');
+    el.classList.toggle('hidden', !this.enabled);
+    if (!this.enabled) return;
+    el.innerHTML = '<div class="dh">CHRONO <span>parole→texte · →réponse · →voix = total</span></div>' +
+      this.history.map((c) => {
+        const a = c.recog - c.end, b = c.reply != null ? c.reply - c.recog : null;
+        const v = c.voice != null ? c.voice - (c.reply != null ? c.reply : c.recog) : null, t = c.voice != null ? c.voice - c.end : null;
+        const slow = (x, lim) => (x != null && x > lim ? ' class="slow"' : '');
+        return `<div class="dr"><span${slow(a, 900)}>${this.fmt(a)}</span> · <span${slow(b, 900)}>${this.fmt(b)}</span> <i>${c.src}</i> · <span${slow(v, 500)}>${this.fmt(v)}</span> = <b${slow(t, 1500)}>${this.fmt(t)}</b><div class="dt"></div></div>`;
+      }).join('');
+    el.querySelectorAll('.dt').forEach((d, i) => (d.textContent = '« ' + this.history[i].text.slice(0, 48) + ' »'));
+  },
+  setEnabled(on) { this.enabled = on; Store.set('debugChrono', on); this.render(); if (on && !this.history.length) { $('#debug-chrono').innerHTML = '<div class="dh">CHRONO</div><div class="dr">Parlez à Jarvis pour mesurer…</div>'; } }
 };
 
 // ---------- Réglages ----------
@@ -242,6 +312,7 @@ const Settings = {
     $('#set-rate-val').textContent = (+$('#set-rate').value).toFixed(2);
     $('#set-cam').checked = Store.get('handControl', true);
     $('#set-face').checked = Store.get('presence', true);
+    $('#set-debug').checked = Debug.enabled;
     this.showThr();
     this.fillVoices();
     $('#settings').classList.remove('hidden');
@@ -258,6 +329,7 @@ const Settings = {
     Voice.rate = +$('#set-rate').value; Store.set('rate', Voice.rate);
     const cam = $('#set-cam').checked, face = $('#set-face').checked;
     Store.set('handControl', cam); Store.set('presence', face);
+    Debug.setEnabled($('#set-debug').checked);
     if (Jarvis.mode !== 'offline') {
       if (cam && !HandControl.enabled) HandControl.start().catch((e) => HUD.toast('Webcam : ' + e.message));
       if (!cam && HandControl.enabled) HandControl.stop();
@@ -279,6 +351,7 @@ window.addEventListener('DOMContentLoaded', () => {
   Settings.init();
   Radio.init();
   Help.render();
+  Debug.setEnabled(Debug.enabled);
   Notes.render(); Timers.render(); Reminders.render(); Todo.render(); Jobs.render();
 
   // Formulaires et boutons des panneaux

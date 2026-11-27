@@ -13,6 +13,28 @@ const Intents = {
     return Math.round(sec);
   },
 
+  hourText(d) {
+    const h = d.getHours(), m = d.getMinutes();
+    const hh = h === 0 ? 'minuit' : h === 12 ? 'midi' : h + (h > 1 ? ' heures' : ' heure');
+    return m ? `${hh} ${m < 10 ? '0' + m : m}` : hh;
+  },
+
+  // « dans 10 minutes », « à 18h30 », « à 18 heures », « à midi », « demain à 8h » → timestamp
+  parseWhen(t) {
+    const now = new Date();
+    let m;
+    if ((m = t.match(/dans\s+(.+)$/))) { const sec = this.parseDuration(m[1]); if (sec) return Date.now() + sec * 1000; }
+    if ((m = t.match(/(?:à|a|vers)\s+(\d{1,2})\s*(?:h|heures?|:)\s*(\d{1,2})?/)) || (m = t.match(/(?:à|a|vers)\s+(midi|minuit)(?:\s+(?:et\s+)?(\d{1,2}))?/))) {
+      let h = m[1] === 'midi' ? 12 : m[1] === 'minuit' ? 0 : +m[1];
+      const min = m[2] ? +m[2] : 0;
+      if (/soir|après-midi|apres-midi/.test(t) && h < 12) h += 12;
+      const d = new Date(now); d.setHours(h, min, 0, 0);
+      if (/demain/.test(t) || d <= now) d.setDate(d.getDate() + 1);
+      return d.getTime();
+    }
+    return null;
+  },
+
   match(raw) {
     const t = raw.toLowerCase().replace(/[’`]/g, "'").replace(/\s+/g, ' ').trim().replace(/[.!?]+$/, '');
     let m;
@@ -53,6 +75,38 @@ const Intents = {
     if ((m = t.match(/^(?:mets|lance|joue)(?:[- ]moi)? (?:du |de la |des |de l')(.+)$/)))
       return { reponse: '', actions: [A('radio', m[1])] };
 
+    // ----- Politesse & congé -----
+    if (/^(merci[, ]*)?(ce sera tout|c'est tout|bonne nuit|repos|tu peux disposer|à plus tard|a plus tard)$/.test(t))
+      return { reponse: this.pick(['Bien, Monsieur. Je reste à portée de voix.', 'À votre service, Monsieur. Je me fais discret.']), actions: [A('veille')] };
+    if (/^(merci( beaucoup| jarvis)?|parfait|super|génial|genial)$/.test(t)) return { reponse: this.pick(['Je vous en prie, Monsieur.', 'Toujours un plaisir, Monsieur.', 'C’est la moindre des choses.']), actions: [] };
+    if (/^(bonjour|salut|hello|coucou|bonsoir)$/.test(t)) return { reponse: (new Date().getHours() < 18 ? 'Bonjour' : 'Bonsoir') + ', Monsieur. Que puis-je pour vous ?', actions: [] };
+    if (/^(oublie tout|efface (ta|la) mémoire|efface ta memoire)$/.test(t)) return { reponse: 'Mémoire effacée, Monsieur. Je repars d’une page blanche.', actions: [A('oublier')] };
+
+    // ----- Heure & date -----
+    if (/quelle heure|l'heure qu'il est|il est quelle heure|^l'heure$/.test(t)) return { reponse: `Il est ${this.hourText(new Date())}, Monsieur.`, actions: [] };
+    if (/quel jour|quelle date|on est le combien|nous sommes le combien|on est quel jour/.test(t))
+      return { reponse: `Nous sommes le ${new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}, Monsieur.`, actions: [] };
+
+    // ----- Minuteurs -----
+    if (/(annule|arr[eê]te|supprime|stoppe)( tous)? (les |le |mes |mon )?(minuteurs?|chronos?|timers?)/.test(t)) return { reponse: 'Minuteurs annulés, Monsieur.', actions: [A('annuler_minuteurs')] };
+    if (/minuteur|chrono|compte à rebours|compte a rebours|timer/.test(t) || /^(réveille|reveille|préviens|previens)[- ]moi dans/.test(t)) {
+      const sec = this.parseDuration(t);
+      if (sec) {
+        const lm = t.match(/pour ((?:les |le |la |l'|mes |mon |ma )?)(.+)$/);
+        const label = lm ? lm[2].replace(/\d+.*$/, '').trim() : '';
+        return { reponse: `Minuteur de ${fmtDuration(sec)} lancé${label ? ' pour ' + lm[1] + label : ''}, Monsieur.`, actions: [A('minuteur', label, sec)] };
+      }
+    }
+
+    // ----- Rappels -----
+    if ((m = t.match(/^(?:rappelle[- ]moi|fais[- ]moi penser à|fais[- ]moi penser a)\s+(?:de |d'|que |qu')?(.+)$/)) || (m = t.match(/^(?:dans .+|à .+|a .+),? rappelle[- ]moi\s+(?:de |d'|que )?(.+)$/))) {
+      const at = this.parseWhen(t);
+      if (at) {
+        const what = m[1].replace(/\s+(dans|à|a|vers|demain)\s+.*$/, '').trim();
+        const d = new Date(at), today = new Date().toDateString() === d.toDateString();
+        return { reponse: `Je vous le rappellerai ${today ? '' : 'demain '}à ${this.hourText(d)}, Monsieur.`, actions: [A('rappel', what, Math.round((at - Date.now()) / 1000))] };
+      }
+    }
     // ----- Tâches en cours (chronométrées) -----
     if ((m = t.match(/^(?:lance|démarre|demarre|commence)(?: une| la| ma)? t[âa]che\s*:?\s*(.+)$/))) {
       const sec = this.parseDuration(m[1]) || 30 * 60;
@@ -75,6 +129,43 @@ const Intents = {
     if ((m = t.match(/^(?:ajoute|rajoute|mets|inscris|note)\s+(.+?)\s+(?:à|a|dans|sur)\s+(?:ma|la|mes)\s+(?:liste|tâches|taches|liste de tâches|to.?do)(?: list)?$/)) ||
         (m = t.match(/^(?:ajoute|rajoute)(?: à ma liste| a ma liste)?\s*:?\s+(?!un rappel|une note|un minuteur|une alarme)(.+)$/)))
       return { reponse: this.pick(['Ajouté à votre liste, Monsieur.', 'C’est inscrit, Monsieur.', 'Noté sur la liste. Elle s’allonge.']), actions: [A('tache_ajout', m[1])] };
+
+    // ----- Notes -----
+    if ((m = t.match(/^(?:note|notez|prends note|prenez note|note bien)\s*(?:que|qu'|:)?\s+(.+)$/))) {
+      const txt = raw.replace(/^\s*(note|notez|prends note|prenez note|note bien)\s*(que|qu'|:)?\s*/i, '').replace(/[.!?]+$/, '');
+      return { reponse: this.pick(['C’est noté, Monsieur.', 'Noté, Monsieur.', 'Consigné, Monsieur.']), actions: [A('note', txt || m[1])] };
+    }
+    if ((m = t.match(/(?:supprime|efface)\s+(?:la\s+)?note\s+(?:numéro\s+|numero\s+)?(\d+)/))) return { reponse: `Note ${m[1]} supprimée, Monsieur.`, actions: [A('supprimer_note', m[1])] };
+    if (/(?:supprime|efface)\s+(?:toutes\s+)?(?:les|mes)\s+notes/.test(t)) return { reponse: 'Toutes vos notes sont effacées, Monsieur.', actions: [A('supprimer_note', 'toutes')] };
+    if (/(lis|lire|quelles sont|rappelle[- ]moi|montre[- ]moi)\s+(mes|les)\s+notes/.test(t))
+      return { reponse: Notes.list.length ? `Vous avez ${Notes.list.length} note${Notes.list.length > 1 ? 's' : ''} : ` + Notes.list.map((n) => n.text).join(' ; ') + '.' : 'Aucune note, Monsieur.', actions: [A('ouvrir_panneau', 'panel-notes')] };
+
+    // ----- Météo -----
+    if (/m[ée]t[ée]o|quel temps|il fait (chaud|froid|beau|combien)|quelle température|quelle temperature|va[- ]t[- ]il pleuvoir|il va pleuvoir|besoin d'un parapluie/.test(t)) {
+      const cm = raw.match(/(?:à|a|sur|pour|de)\s+([A-ZÀ-Ý][\wÀ-ſ'\- ]+?)\s*\??$/);
+      let city = cm && cm[1].trim();
+      if (!city) { const lm = t.match(/(?:à|a|sur|pour)\s+([a-zà-ÿ'\- ]{3,30}?)\s*\??$/); if (lm && !/^(demain|aujourd'hui|maintenant|midi|ce soir|la maison|l'extérieur|l'exterieur|dehors)$/.test(lm[1])) city = lm[1]; }
+      const mine = norm(Store.get('city', ''));
+      if (city && norm(city) !== mine && !/^(Monsieur|Jarvis)$/i.test(city)) return { reponse: '', actions: [A('meteo', city)] };
+      const w = Weather.data;
+      if (!w) return { reponse: '', actions: [A('meteo')] };
+      if (/demain/.test(t)) return { reponse: `Demain à ${w.city} : ${w.tomorrow.desc}, entre ${w.tomorrow.min} et ${w.tomorrow.max} degrés${w.tomorrow.rain >= 40 ? `, ${w.tomorrow.rain} pour cent de risque de pluie` : ''}, Monsieur.`, actions: [A('ouvrir_panneau', 'panel-weather')] };
+      return { reponse: Weather.sentence(w), actions: [A('ouvrir_panneau', 'panel-weather')] };
+    }
+
+    // ----- Sites & recherche -----
+    if ((m = t.match(/^(?:cherche|recherche|google)(?:[- ]moi)?\s+(?:sur youtube|sur you tube)\s+(.+)$/)))
+      return { reponse: 'Je lance la recherche sur YouTube, Monsieur.', actions: [{ type: 'ouvrir_site', url: 'https://www.youtube.com/results?search_query=' + encodeURIComponent(m[1]), secondes: 0, texte: '' }] };
+    if ((m = t.match(/^(?:cherche|recherche|google)(?:[- ]moi)?\s+(?:sur google\s+|sur internet\s+)?(.+)$/)))
+      return { reponse: 'Je lance la recherche, Monsieur.', actions: [A('recherche', m[1])] };
+    if ((m = t.match(/^(?:ouvre|ouvrir|lance|va sur|affiche|mets)(?:[- ]moi)?\s+(?:le site\s+|la page\s+)?(?:de\s+|d')?(.+)$/))) {
+      const name = m[1].replace(/[.!?]+$/, '').trim();
+      const key = Object.keys(Sites.MAP).find((k) => name === k || name.startsWith(k + ' ') || name.endsWith(' ' + k));
+      const domain = !key && /^[a-z0-9-]+(\.[a-z0-9-]+)*\.(com|fr|net|org|io|tv|be|ch|ca|eu|ai|dev)$/.test(name.replace(/\s+/g, '')) ? 'https://' + name.replace(/\s+/g, '') : null;
+      const NAMES = { youtube: 'YouTube', github: 'GitHub', linkedin: 'LinkedIn', 'le monde': 'Le Monde', wikipédia: 'Wikipédia', wikipedia: 'Wikipédia' };
+      const shown = key ? (NAMES[key] || key.charAt(0).toUpperCase() + key.slice(1)) : name;
+      if (key || domain) return { reponse: `J'ouvre ${shown}, Monsieur.`, actions: [{ type: 'ouvrir_site', url: key ? Sites.MAP[key] : domain, secondes: 0, texte: '' }] };
+    }
 
     // ----- Wikipédia -----
     if ((m = t.match(/^(?:dis[- ]moi |sais[- ]tu |tu sais )?(?:c'est qui|qui est|qui était|qui etait|qui sont|qui étaient|c'est quoi|qu'est[- ]ce que c'est que|qu'est[- ]ce qu'(?:un|une)|parle[- ]moi de|parle[- ]moi d')\s*(.+)$/))) {

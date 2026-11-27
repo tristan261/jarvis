@@ -44,6 +44,8 @@ const Sound = {
   holo() { this.tone(1200, 0, 0.12, { to: 2400, vol: 0.06 }); this.tone(1800, 0.06, 0.1, { vol: 0.04 }); },
   blip(f = 880) { this.tone(f, 0, 0.09, { vol: 0.06, type: 'triangle' }); },
   swoosh() { this.noise(0, 0.35, { from: 800, to: 5000, vol: 0.08 }); },
+  // Accusé de réception instantané quand Monsieur a fini de parler
+  ack() { this.tone(1046, 0, 0.07, { vol: 0.05 }); this.tone(1568, 0.05, 0.09, { vol: 0.045 }); },
   chirp() { this.tone(600, 0, 0.25, { to: 1500, vol: 0.12 }); },
   beep(times = 3) { for (let i = 0; i < times; i++) this.tone(i % 2 ? 1320 : 880, i * 0.25, 0.2, { vol: 0.22 }); }
 };

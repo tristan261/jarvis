@@ -441,3 +441,14 @@ input[type=range] { accent-color: var(--cyan); }
   #cmd-form { bottom: 84px; }
   #hand-preview, #gesture-ind { display: none !important; }
 }
+
+/* ================= Chrono de debug ================= */
+#debug-chrono { position: fixed; left: 18px; bottom: 18px; z-index: 60; width: 330px; font-family: ui-monospace, Consolas, monospace; font-size: 12px;
+  background: rgba(0, 8, 16, .88); border: 1px solid var(--amber); color: #cfe; padding: 6px 9px; pointer-events: none; }
+#debug-chrono .dh { color: var(--amber); letter-spacing: 2px; margin-bottom: 4px; }
+#debug-chrono .dh span { letter-spacing: 0; color: var(--muted); font-size: 10px; margin-left: 6px; }
+#debug-chrono .dr { padding: 2px 0; border-top: 1px solid rgba(255,184,77,.15); }
+#debug-chrono .dr b { color: #7dffb0; }
+#debug-chrono .slow { color: #ff7a7a !important; }
+#debug-chrono i { color: var(--cyan); font-style: normal; }
+#debug-chrono .dt { color: var(--muted); font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
