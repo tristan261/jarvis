@@ -342,6 +342,10 @@ async function runActions(actions) {
         case 'veille': Jarvis.sleepAfterSpeech = true; break;
         // ----- nouvelles fonctions -----
         case 'vision': followUps.push(await Vision.describe(tx || 'Que voyez-vous ?')); break;
+        case 'holo': await Holo.open(a.texte || 'globe'); break;
+        case 'holo_ville': { const c = Holo.CITIES.find((x) => x.name === a.texte); if (Holo.kind !== 'globe' || !Panels.isOpen('panel-holo')) await Holo.open('globe'); if (c) Holo.focusCity(c); break; }
+        case 'holo_fermer': Panels.close('panel-holo'); break;
+        case 'calibrer': if (!Calib.start()) followUps.push('Activez d’abord le contrôle à la main dans les réglages, Monsieur.'); break;
         case 'ecran': followUps.push(await Vision.screen(tx || 'Que voyez-vous sur mon écran ?')); break;
         case 'wikipedia': {
           const d = await Wiki.lookup(tx);

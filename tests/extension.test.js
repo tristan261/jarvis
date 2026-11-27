@@ -29,7 +29,7 @@ const EXT = path.join(__dirname, '..', 'extension');
   const p = await ctx.newPage();
   p.on('pageerror', (e) => errs.push(e.message));
   await p.goto(URL);
-  await p.evaluate(() => { localStorage.clear(); localStorage.setItem('jarvis.clapThreshold', '9'); });
+  await p.evaluate(() => { localStorage.clear(); localStorage.setItem('jarvis.clapThreshold', '9'); localStorage.setItem('jarvis.calibrated', 'true'); });
   await p.reload();
   await p.fill('#setup-key', 'gsk_test'); await p.click('#setup-go');
   await p.waitForTimeout(1500);
@@ -95,7 +95,7 @@ const EXT = path.join(__dirname, '..', 'extension');
   // Sans l'extension : Jarvis le détecte et propose de l'installer
   const ctx2 = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] });
   const q = await ctx2.newPage();
-  await q.goto(URL); await q.evaluate(() => { localStorage.clear(); localStorage.setItem('jarvis.clapThreshold', '9'); }); await q.reload();
+  await q.goto(URL); await q.evaluate(() => { localStorage.clear(); localStorage.setItem('jarvis.clapThreshold', '9'); localStorage.setItem('jarvis.calibrated', 'true'); }); await q.reload();
   await q.fill('#setup-key', 'gsk_test'); await q.click('#setup-go'); await q.waitForTimeout(1500);
   const noext = await q.evaluate(async () => { window.SPOKEN = []; Voice.speak = (t) => { SPOKEN.push(t); return Promise.resolve(); }; View.set('hud'); await Jarvis.handle('liste mes onglets', performance.now()); return { ready: Ext.ready, said: SPOKEN.join(' '), panel: $('#tabs-list').textContent }; });
   ok('Sans extension : détecté et installation proposée', !noext.ready && /extension Chrome/.test(noext.said) && /Installer l’extension|pas installée/.test(noext.panel), noext.said);

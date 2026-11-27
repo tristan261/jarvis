@@ -38,7 +38,7 @@ const URL = process.argv[2] || 'http://localhost:8772/';
   await p.route('https://generativelanguage.googleapis.com/**', (r) => handle(r, 'gemini'));
 
   await p.goto(URL);
-  await p.evaluate(() => { localStorage.clear(); localStorage.setItem('jarvis.clapThreshold', '9'); localStorage.setItem('jarvis.deadModels', JSON.stringify(['gemini-3.5-flash-lite', 'gemini-3.8-flash'])); });
+  await p.evaluate(() => { localStorage.clear(); localStorage.setItem('jarvis.clapThreshold', '9'); localStorage.setItem('jarvis.calibrated', 'true'); localStorage.setItem('jarvis.deadModels', JSON.stringify(['gemini-3.5-flash-lite', 'gemini-3.8-flash'])); });
   await p.reload();
   await p.fill('#setup-key', 'gsk_testABCDEFGHIJKLMNOP'); await p.fill('#setup-gemini', 'AIzaSyTEST_1234567890abcdefghijk'); await p.fill('#setup-city', 'Paris');
   await p.click('#setup-go');

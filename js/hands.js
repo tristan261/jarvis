@@ -73,6 +73,8 @@ const HandControl = {
     HUD.indicator('cam', true);
     this.detectLoop();
     this.renderLoop();
+    // 1er lancement : calibration rapide des gestes (passable)
+    if (!Store.get('calibrated', false)) setTimeout(() => { if (this.enabled && !Calib.active && !Store.get('calibrated', false)) Calib.start(); }, 2500);
   },
 
   stop() {
@@ -313,7 +315,9 @@ const HandControl = {
     // Pincement avec hystérésis (jamais quand le poing est fermé)
     // Pincement : déclenché un peu plus tôt (0,33), et relâché seulement quand les doigts sont
     // vraiment écartés (0,55) sur 3 analyses de suite → on ne lâche plus le panneau par accident.
-    const want = st.pinching ? g.pinchRatio < 0.55 : (g.pinchRatio < 0.33 && !g.fist);
+    const cal = this.pinchCal();
+    if (Calib.active) Calib.sample(g, now);
+    const want = st.pinching ? g.pinchRatio < cal.off : (g.pinchRatio < cal.on && !g.fist);
     if (want !== st.pinching) {
       if (++st.pinchFrames >= (want ? 2 : 3)) { st.pinchFrames = 0; want ? this.pinchStart(st) : this.pinchEnd(st); }
     } else st.pinchFrames = 0;
@@ -350,17 +354,25 @@ const HandControl = {
       if (st.openProgress >= 1 && !st.openFired) { st.openFired = true; this.onOpenHand(st, palm); }
     } else { st.openSince = 0; st.openProgress = 0; if (!g.open) st.openFired = false; }
 
-    st.gesture = st.pinching ? (st.grabbed ? 'grab' : st.scaling ? 'scale' : 'pinch') : g.fist ? 'fist' : g.open ? 'open' : 'point';
+    st.gesture = st.pinching ? (st.grabbed ? 'grab' : st.scaling ? 'scale' : st.holoZoom ? 'zoom' : st.holo ? 'rotate' : 'pinch') : g.fist ? 'fist' : g.open ? 'open' : 'point';
+  },
+
+  // Seuils de pincement : réglage personnel issu de la calibration, sinon valeurs par défaut
+  pinchCal() {
+    if (!this._cal || this._calAt !== Store.get('pinchCalAt', 0)) { this._calAt = Store.get('pinchCalAt', 0); this._cal = Store.get('pinchCal', null) || { on: 0.33, off: 0.55 }; }
+    return this._cal;
   },
 
   // ---------- Événements ----------
   onFist() {
+    if (Calib.active) return;
     this.showGesture('✊ POING : SILENCE');
     Radial.close();
     if (Voice.speaking || Jarvis.queue.length) Jarvis.hush();
   },
 
   onOpenHand(st, palm) {
+    if (Calib.active) return;
     if (View.current === 'sleep') { this.showGesture('✋ RÉVEIL'); Jarvis.wake(); return; }
     if (Radial.isOpen) return;
     this.showGesture('✋ MENU');
@@ -410,6 +422,13 @@ const HandControl = {
       this.showGesture('🤏🤏 AGRANDIR');
       return;
     }
+    // Hologramme : pincer dans la zone 3D = faire tourner l'objet ; deuxième main = zoom
+    const holoHolder = Object.values(this.states).find((o) => o !== st && o.holo);
+    if (holoHolder) {
+      st.holoZoom = { d: Math.hypot(x - holoHolder.cursor.x, y - holoHolder.cursor.y) || 1, z: Holo.zoom, other: holoHolder };
+      this.showGesture('🤏🤏 ZOOM'); return;
+    }
+    if (el && el.closest('#holo-canvas')) { st.holo = { x, y }; this.showGesture('🤏 ROTATION'); return; }
     if (!el && !picked) return;
     if (picked && picked.matches('.dock-btn, .radial-item')) { picked.click(); Sound.blip(1100); this.showGesture('🤏 CLIC'); return; }
     if (!el) return;
@@ -430,6 +449,8 @@ const HandControl = {
   pinchEnd(st) {
     st.pinching = false;
     st.el.classList.remove('pinch');
+    if (st.holo) { st.holo = null; Object.values(this.states).forEach((o) => { if (o.holoZoom && o.holoZoom.other === st) o.holoZoom = null; }); }
+    st.holoZoom = null;
     if (st.scaling) { Panels.savePos(st.scaling); st.scaling = null; }
     if (st.grabbed) {
       // si une autre main agrandissait ce panneau, elle arrête
@@ -518,6 +539,14 @@ const HandControl = {
         if (st.grabbed && !Object.values(this.states).some((o) => o.scaling === st.grabbed)) {
           Panels.moveTo(st.grabbed, st.cursor.x - st.offset.x, st.cursor.y - st.offset.y, true);
         }
+        // Hologramme tourné / zoomé à la main
+        if (st.holo && !Object.values(this.states).some((o) => o.holoZoom && o.holoZoom.other === st)) {
+          Holo.rotateBy(st.cursor.x - st.holo.x, st.cursor.y - st.holo.y); st.holo = { x: st.cursor.x, y: st.cursor.y };
+        }
+        if (st.holoZoom && st.holoZoom.other.cursor) {
+          const o = st.holoZoom.other, d = Math.hypot(st.cursor.x - o.cursor.x, st.cursor.y - o.cursor.y);
+          Holo.zoom = clamp(st.holoZoom.z * d / st.holoZoom.d, 0.5, 2.6); Holo.lastTouch = now;
+        }
         // Agrandissement à deux mains
         if (st.scaling && st.scaleBase.holder.cursor) {
           const h = st.scaleBase.holder;
@@ -548,7 +577,7 @@ const HandControl = {
       // Indicateur de geste
       const gi = $('#gesture-ind');
       if (!this.gestureText) {
-        const names = { point: '☝️ POINTEUR', pinch: '🤏 PINCEMENT', grab: '🤏 PANNEAU SAISI', scale: '🤏🤏 AGRANDIR', fist: '✊ POING', open: '✋ MAIN OUVERTE' };
+        const names = { point: '☝️ POINTEUR', pinch: '🤏 PINCEMENT', grab: '🤏 PANNEAU SAISI', scale: '🤏🤏 AGRANDIR', rotate: '🤏 ROTATION 3D', zoom: '🤏🤏 ZOOM 3D', fist: '✊ POING', open: '✋ MAIN OUVERTE' };
         const txt = mainGesture ? names[mainGesture.gesture] : 'AUCUNE MAIN';
         if (gi.dataset.t !== txt) { gi.dataset.t = txt; gi.innerHTML = '<div></div><div class="gp"></div>'; gi.firstChild.textContent = txt; }
         const gp = gi.querySelector('.gp');
@@ -556,7 +585,7 @@ const HandControl = {
       } else gi.dataset.t = '';
 
       // Mode Performance : 1 seule main détectée, 2 seulement quand un panneau est tenu (pour l'agrandir)
-      if (this.perf) this.setHands(Object.values(this.states).some((o) => o.grabbed) ? 2 : 1);
+      if (this.perf) this.setHands(Object.values(this.states).some((o) => o.grabbed || o.holo) ? 2 : 1);
       Radial.tick(now, Object.keys(this.states).length > 0);
       requestAnimationFrame(step);
     };
@@ -577,6 +606,7 @@ const Radial = {
     { icon: 'music', label: 'Musique', panel: 'panel-player' },
     { icon: 'search', label: 'Recherche', panel: 'panel-search' },
     { icon: 'tabs', label: 'Onglets', panel: 'panel-tabs' },
+    { icon: 'globe', label: 'Globe 3D', run: () => Holo.open('globe').catch((e) => HUD.toast(errorSpeech(e))) },
     { icon: 'mic', label: 'Écouter', run: () => { Jarvis.goActive(); Sound.chirp(); HUD.toast('Je vous écoute, Monsieur.', 1500); } },
     { icon: 'ar', label: 'Mode AR', run: () => (View.current === 'ar' ? View.exitAR() : View.enterAR().catch((e) => HUD.toast(errorSpeech(e)))) },
     { icon: 'help', label: 'Aide', panel: 'panel-help' },
@@ -614,4 +644,60 @@ const Radial = {
     if (handVisible) this.lastHand = now;
     if (now - this.lastHand > 1500 || now - this.openedAt > 8000) this.close();
   }
+};
+
+
+// Calibration des gestes (1er lancement, ou ⚙ « Calibrer mes gestes ») : main ouverte, puis pincement, puis poing.
+// On mesure l'écart pouce-index de Monsieur pour régler ses seuils de pincement personnels.
+const Calib = {
+  active: false, step: 0, samples: { open: [], pinch: [], fist: [] },
+  STEPS: [
+    { k: 'open', title: 'Main ouverte', text: 'Montrez votre main ouverte, doigts écartés, face à la caméra.' },
+    { k: 'pinch', title: 'Pincement', text: 'Pincez : collez le bout du pouce et de l’index.' },
+    { k: 'fist', title: 'Poing', text: 'Fermez le poing.' }
+  ],
+  NEED: 12,
+  start() {
+    if (!HandControl.enabled) { HUD.toast('Activez d’abord le contrôle à la main (⚙).', 3000); return false; }
+    this.active = true; this.step = 0; this.samples = { open: [], pinch: [], fist: [] };
+    $('#calib').classList.remove('hidden'); this.render();
+    Voice.speak('Calibrons vos gestes, Monsieur. ' + this.STEPS[0].text);
+    return true;
+  },
+  render() {
+    const s = this.STEPS[this.step];
+    $('#calib-step').textContent = `Étape ${this.step + 1} / 3 — ${s.title}`;
+    $('#calib-text').textContent = s.text;
+    $('#calib-bar').style.width = Math.min(100, this.samples[s.k].length / this.NEED * 100) + '%';
+  },
+  sample(g, now) {
+    if (!this.active || now - (this._t || 0) < 60) return;
+    this._t = now;
+    const s = this.STEPS[this.step];
+    // On ne garde que les images qui ressemblent au geste demandé
+    const okShape = s.k === 'open' ? g.open : s.k === 'fist' ? g.fist : (!g.open && !g.fist && g.pinchRatio < 0.6);
+    if (!okShape) return;
+    this.samples[s.k].push(g.pinchRatio);
+    this.render();
+    if (this.samples[s.k].length >= this.NEED) {
+      Sound.blip(1300);
+      if (++this.step >= this.STEPS.length) return this.finish();
+      this.render(); Voice.speak(this.STEPS[this.step].text);
+    }
+  },
+  finish() {
+    const med = (a) => { const b = [...a].sort((x, y) => x - y); return b[Math.floor(b.length / 2)]; };
+    const cal = Calib.compute(med(this.samples.open), med(this.samples.pinch));
+    Store.set('pinchCal', cal); Store.set('pinchCalAt', Date.now()); Store.set('calibrated', true);
+    this.stop();
+    Voice.speak('Calibration terminée, Monsieur. Vos gestes sont enregistrés.');
+    HUD.log('sys', `Calibration : pincement déclenché sous ${cal.on.toFixed(2)}, relâché au-dessus de ${cal.off.toFixed(2)}.`);
+  },
+  // Seuils entre l'écart mesuré pincé et l'écart main ouverte (bornés pour rester sûrs)
+  compute(open, pinch) {
+    const span = Math.max(0.2, open - pinch);
+    return { on: clamp(pinch + span * 0.22, 0.2, 0.4), off: clamp(pinch + span * 0.45, 0.4, 0.68) };
+  },
+  skip() { Store.set('calibrated', true); this.stop(); HUD.toast('Calibration ignorée : réglages par défaut.', 2500); },
+  stop() { this.active = false; $('#calib').classList.add('hidden'); }
 };

@@ -506,3 +506,19 @@ body.perf .panel.grabbed { box-shadow: none !important; outline: 2px solid var(-
 .tab-row .tab-title:hover { color: var(--cyan) !important; }
 .card .btnlink { display: inline-block; padding: 6px 10px; border: 1px solid var(--gold); color: var(--gold); text-decoration: none; border-radius: 3px; font-weight: 600; }
 #transcript img.snap.capture { transform: none; height: 90px; }
+
+/* ===== Lot 4 : hologrammes 3D ===== */
+#panel-holo { width: 400px; }
+#holo-stage { position: relative; margin: 6px 0; overflow: hidden; border-radius: 8px; background: radial-gradient(circle at 50% 55%, rgba(63,224,255,.12), transparent 65%); }
+#holo-canvas { display: block; cursor: grab; touch-action: none; }
+#holo-labels { position: absolute; inset: 0; pointer-events: none; }
+.holo-city { position: absolute; left: 0; top: 0; font-size: 10px; white-space: nowrap; color: var(--cyan); text-shadow: 0 0 4px #000; margin: -14px 0 0 6px; letter-spacing: .03em; }
+.holo-city.mine { color: #fff; font-weight: 600; }
+.holo-city.focus { color: #ffc845; font-size: 12px; font-weight: 700; }
+#holo-kind { background: rgba(0,20,30,.7); color: var(--cyan); border: 1px solid rgba(63,224,255,.4); border-radius: 6px; padding: 2px 6px; }
+#calib { position: fixed; left: 50%; top: 90px; transform: translateX(-50%); z-index: 60; background: rgba(0,16,24,.92); border: 1px solid var(--cyan); border-radius: 12px; padding: 14px 18px; width: min(360px, calc(100vw - 32px)); text-align: center; box-shadow: 0 0 24px rgba(63,224,255,.25); }
+#calib-step { color: var(--cyan); font-weight: 700; letter-spacing: .05em; }
+#calib-text { margin: 8px 0; }
+.calib-track { height: 6px; background: rgba(63,224,255,.15); border-radius: 3px; overflow: hidden; margin-bottom: 10px; }
+#calib-bar { height: 100%; width: 0; background: var(--cyan); transition: width .15s; }
+@media (max-width: 640px) { #panel-holo { width: calc(100vw - 32px); } }

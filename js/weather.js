@@ -24,7 +24,7 @@ const Weather = {
     const code = this.CODES[c.weather_code] || ['conditions inconnues', '🌡️'];
     const codeTomorrow = this.CODES[d.weather_code[1]] || ['?', ''];
     return {
-      city: p.name,
+      city: p.name, lat: p.latitude, lon: p.longitude, tz: w.timezone,
       temp: Math.round(c.temperature_2m),
       feels: Math.round(c.apparent_temperature),
       humidity: c.relative_humidity_2m,

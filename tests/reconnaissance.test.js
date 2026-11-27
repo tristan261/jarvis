@@ -21,7 +21,7 @@ const OLD = (() => {
   let pass = 0, fail = 0;
   const ok = (n, c, x = '') => { c ? pass++ : fail++; console.log((c ? '✅ ' : '❌ ') + n + (x ? ' — ' + x : '')); };
   await p.goto(URL);
-  await p.evaluate(() => { localStorage.clear(); localStorage.setItem('jarvis.clapThreshold', '9'); });
+  await p.evaluate(() => { localStorage.clear(); localStorage.setItem('jarvis.clapThreshold', '9'); localStorage.setItem('jarvis.calibrated', 'true'); });
   await p.reload();
   await p.fill('#setup-key', 'gsk_test'); await p.click('#setup-go');
   await p.waitForTimeout(800);

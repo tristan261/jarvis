@@ -24,7 +24,7 @@ const [URL, MODE, VIDEO, THROTTLE] = process.argv.slice(2);
   await cdp.send('Target.setAutoAttach', { autoAttach: true, waitForDebuggerOnStart: true, flatten: false });
 
   await p.goto(URL);
-  await p.evaluate((mode) => { localStorage.clear(); localStorage.setItem('jarvis.clapThreshold', '9'); localStorage.setItem('jarvis.perfMode', JSON.stringify(mode)); localStorage.setItem('jarvis.presence', 'true'); }, MODE);
+  await p.evaluate((mode) => { localStorage.clear(); localStorage.setItem('jarvis.clapThreshold', '9'); localStorage.setItem('jarvis.calibrated', 'true'); localStorage.setItem('jarvis.perfMode', JSON.stringify(mode)); localStorage.setItem('jarvis.presence', 'true'); }, MODE);
   await p.reload();
   await p.fill('#setup-key', 'gsk_test'); await p.click('#setup-go');
   await p.waitForFunction(() => HandControl.enabled, null, { timeout: 120000 });

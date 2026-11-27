@@ -47,6 +47,26 @@ const Intents = {
     if (/^(quitte|sors du|arr[eê]te le) mode (ar|réalité augmentée|realite augmentee|hologramme)/.test(t))
       return { reponse: 'Retour à l’affichage standard, Monsieur.', actions: [A('quitter_ar')] };
 
+    // ----- Hologrammes 3D -----
+    if ((m = t.match(/(?:quelle heure (?:est[- ]il |il est )?|l'heure (?:qu'il est )?|il est quelle heure )(?:à|a|au|aux|en) (.+)$/))) {
+      const c = Holo.findCity(m[1]);
+      if (c) { const d = Holo.dateIn(c.tz); return { reponse: `À ${c.name}, il est ${this.hourText(d)}, Monsieur.`, actions: [A('holo_ville', c.name)] }; }
+    }
+    if ((m = t.match(/^(?:montre|affiche|trouve|localise)[- ]moi (.+?) sur (?:le|la) (?:globe|carte)$|^(?:o[uù] (?:est|se trouve)) (.+?)(?: sur le globe)?$/))) {
+      const c = Holo.findCity(m[1] || m[2]);
+      if (c) return { reponse: `Voici ${c.name}, Monsieur.`, actions: [A('holo_ville', c.name)] };
+    }
+    if (/(affiche|montre|ouvre|lance)[- ]?(moi )?(le |un |l')?(globe|hologramme|plan[eè]te|terre en 3d)|^globe( 3d)?$|^hologramme$/.test(t)) {
+      const k = /r[ée]acteur/.test(t) ? 'reacteur' : /noyau|atome/.test(t) ? 'noyau' : /adn|h[ée]lice/.test(t) ? 'adn' : 'globe';
+      return { reponse: k === 'globe' ? 'Le globe, Monsieur. Pincez-le pour le faire tourner.' : `Hologramme affiché, Monsieur.`, actions: [A('holo', k)] };
+    }
+    if (/(affiche|montre|ouvre)[- ]?(moi )?(le |la |un |une |l')?(r[ée]acteur|noyau|atome|adn|double h[ée]lice)( en 3d| en hologramme)?$/.test(t)) {
+      const k = /r[ée]acteur/.test(t) ? 'reacteur' : /noyau|atome/.test(t) ? 'noyau' : 'adn';
+      return { reponse: 'Hologramme affiché, Monsieur.', actions: [A('holo', k)] };
+    }
+    if (/ferme (le |l')?(globe|hologramme)/.test(t)) return { reponse: 'Hologramme rangé, Monsieur.', actions: [A('holo_fermer')] };
+    if (/calibr(e|er|ez|ation)( (mes|les))? ?(gestes|mains?|la main)?$/.test(t) && /calibr/.test(t)) return { reponse: '', actions: [A('calibrer')] };
+
     // ----- Signaler un bug -----
     if (/il y a (un|des) (bug|probl[eè]me|souci)|signale[rz]? (un |le )?(bug|probl[eè]me)|rapport de bug|[cç]a (ne )?marche pas|ça bug|ca bug/.test(t))
       return { reponse: '', actions: [A('bug')] };

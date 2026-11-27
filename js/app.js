@@ -384,6 +384,7 @@ const Settings = {
     $('#set-rate').oninput = (e) => { $('#set-rate-val').textContent = (+e.target.value).toFixed(2); };
     $('#set-theme').onchange = (e) => Themes.apply(e.target.value);
     $('#set-silence').oninput = () => this.showSilence();
+    $('#set-calib').onclick = () => { this.close && this.close(); Calib.start(); };
     $('#set-sens').oninput = () => { this.showSens(); Store.set('handSens', +$('#set-sens').value); HandControl.resetFilters(); };
     $('#set-test-voice').onclick = () => {
       Voice.voice = Voice.voices.find((v) => v.name === $('#set-voice').value) || Voice.voice;
@@ -518,6 +519,8 @@ window.addEventListener('DOMContentLoaded', () => {
   Debug.setEnabled(Debug.enabled);
   Captions.refresh();
   Ext.init();
+  $('#calib-skip').onclick = () => Calib.skip();
+  $('#holo-kind').onchange = () => Holo.open($('#holo-kind').value).catch((e) => Jarvis.announce && Jarvis.announce(Problems.explain('hologramme', e)));
   $('#tabs-refresh').onclick = () => Tabs.refresh();
   $('#tabs-sort').onclick = () => runExtAction({ type: 'onglets_ranger' }).then((t) => HUD.toast(t)).catch((e) => Problems.explain('extension', e));
   $('#tabs-dups').onclick = () => runExtAction({ type: 'onglets_doublons' }).then((t) => HUD.toast(t)).catch((e) => Problems.explain('extension', e));

@@ -1,6 +1,6 @@
 // Diagnostic intégré : journal des événements, messages d'erreur clairs (oral + écran), rapport de bug.
 // Chargé en premier : il enregistre tout ce qui se passe, y compris les erreurs de la console et du réseau.
-const VERSION = '2026.11.28';
+const VERSION = '2026.11.28-lot4';
 
 // Masque toute clé ou jeton dans un texte (le rapport ne doit JAMAIS contenir de clé API)
 function scrub(text) {
@@ -137,7 +137,7 @@ const Problems = {
   WHERE: {
     conversation: 'Conversation', vision: 'Vision', ecran: 'Analyse d’écran', meteo: 'Météo', radio: 'Radio', wikipedia: 'Wikipédia',
     recherche_web: 'Recherche web', camera: 'Caméra', micro: 'Micro', main: 'Contrôle à la main', presence: 'Détection de présence',
-    extension: 'Extension Chrome', mail: 'Mail', protocole: 'Protocole', notification: 'Notifications', hologramme: 'Hologramme 3D'
+    extension: 'Extension Chrome', mail: 'Mail', protocole: 'Protocole', notification: 'Notifications', hologramme: 'Hologramme 3D', holo: 'Hologramme 3D', holo_ville: 'Hologramme 3D', calibrer: 'Calibration'
   },
 
   // Renvoie { speech, screen } : une phrase courte à dire et une explication à afficher
@@ -162,6 +162,7 @@ const Problems = {
     if (name === 'NotReadableError') return { speech: 'La caméra est déjà utilisée ailleurs, Monsieur.', screen: 'La caméra est occupée par une autre application ou un autre onglet (Meet, Zoom…). Fermez-le puis réessayez.' };
     if (name === 'TypeError' || m === 'NETWORK') return { speech: 'Je n’arrive pas à joindre le service, Monsieur. Vérifiez la connexion.', screen: 'Connexion impossible' + (where ? ' (' + (this.WHERE[where] || where) + ')' : '') + ' : réseau coupé, site bloqué ou service en panne.' };
     if (m === 'NO_EXTENSION') return { speech: 'Il me faut l’extension Chrome de Jarvis pour cela, Monsieur. Je vous affiche comment l’installer.', screen: 'Extension Chrome Jarvis non installée. Cliquez sur « Installer l’extension » (⚙) et suivez le guide : 2 minutes, sans aucune commande.' };
+    if (m === 'HOLO') return { speech: 'Je n’ai pas pu afficher l’hologramme, Monsieur. La raison est affichée.', screen: 'Hologramme 3D : ' + (e.detail || 'erreur') + '. Il faut une connexion Internet au premier affichage (moteur 3D chargé depuis jsDelivr) et WebGL activé dans Chrome.' };
     if (m === 'NO_SHARE') return { speech: 'Je n’ai pas pu voir votre écran, Monsieur. ' + (/annul/.test(e.detail || '') ? 'Le partage a été annulé.' : 'Il faut cliquer sur « Partager mon écran ».'), screen: 'Analyse d’écran : ' + (e.detail || 'partage non effectué') + '. Astuce : avec l’extension Chrome Jarvis (⚙), « regarde mon écran » fonctionne sans aucun clic.' };
     if (m === 'EXT_ERROR') return { speech: 'L’extension Chrome n’a pas pu le faire, Monsieur. La raison est affichée.', screen: 'Extension Chrome : ' + scrub(e.detail || 'erreur') + '.' };
     if (m === 'SERVER') return { speech: 'Le service rencontre une panne passagère, Monsieur.', screen: 'Service en panne passagère' + detail + '. Réessayez dans un instant.' };

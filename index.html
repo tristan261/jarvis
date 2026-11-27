@@ -138,9 +138,21 @@
   </div>
 </section>
 
+<section class="panel closed" id="panel-holo" data-icon="globe" data-title="Hologramme">
+  <div class="panel-body">
+    <div class="row" style="justify-content:space-between;align-items:center;margin-top:0"><b id="holo-title">Globe terrestre</b>
+      <select id="holo-kind"><option value="globe">Globe</option><option value="reacteur">Réacteur</option><option value="noyau">Noyau</option><option value="adn">Double hélice</option></select></div>
+    <div id="holo-stage"><canvas id="holo-canvas"></canvas><div id="holo-labels"></div></div>
+    <small class="muted">Pincez dans l’hologramme pour le faire tourner, deux mains pour zoomer (ou souris : glisser / molette).</small>
+  </div>
+</section>
+
 <section class="panel closed" id="panel-help" data-icon="help" data-title="Aide — commandes">
   <div class="panel-body" id="help-body"></div>
 </section>
+
+<!-- ===== Calibration des gestes ===== -->
+<div id="calib" class="hidden"><div id="calib-step"></div><div id="calib-text"></div><div class="calib-track"><div id="calib-bar"></div></div><button id="calib-skip">Passer</button></div>
 
 <!-- ===== Dock holographique ===== -->
 <nav id="dock"></nav>
@@ -249,6 +261,7 @@
     <label class="check"><input id="set-cam" type="checkbox"> Contrôle à la main (webcam)</label>
     <label>Vitesse du curseur de la main : <b id="set-sens-val"></b></label>
     <input id="set-sens" type="range" min="1" max="5" step="1">
+    <button id="set-calib" type="button">Calibrer mes gestes</button>
     <label>Mode Performance (appareils peu puissants)</label>
     <select id="set-perf">
       <option value="auto">Automatique (mesuré au démarrage)</option>
@@ -299,6 +312,7 @@
 <script src="js/brain.js"></script>
 <script src="js/websearch.js"></script>
 <script src="js/intents.js"></script>
+<script src="js/holo.js"></script>
 <script src="js/hands.js"></script>
 <script src="js/app.js"></script>
 </body>

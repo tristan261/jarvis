@@ -30,7 +30,7 @@ const EXT = path.join(__dirname, '..', 'extension');
   };
   const setup = async (p, gemini) => {
     await p.goto(URL);
-    await p.evaluate(() => { localStorage.clear(); localStorage.setItem('jarvis.clapThreshold', '9'); });
+    await p.evaluate(() => { localStorage.clear(); localStorage.setItem('jarvis.clapThreshold', '9'); localStorage.setItem('jarvis.calibrated', 'true'); });
     await p.reload();
     await p.fill('#setup-key', 'gsk_test'); if (gemini) await p.fill('#setup-gemini', 'AIzaTEST_abcdefghijklmnopqrstu');
     await p.click('#setup-go'); await p.waitForTimeout(1500);
