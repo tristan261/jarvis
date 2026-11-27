@@ -144,6 +144,8 @@ const Help = {
     ['Temps', ['« Minuteur de 10 minutes pour les pâtes »', '« Rappelle-moi d’appeler maman à 18 h »', '« Quelle heure est-il ? »']],
     ['Notes & mémoire', ['« Note que… »', '« Supprime la note 2 »', '« Retiens que j’aime le jazz »']],
     ['Musique', ['« Mets une radio jazz / lofi / rock / info »', '« Monte le son » / « baisse le son » / « volume à 30 »', '« Radio suivante » / « stop la musique »']],
+    ['Actualité & web', ['« Quelles sont les actualités du jour ? » / « Quoi de neuf ? »', '« Qui a gagné le match ? » / « Renseigne-toi sur… »', 'Jarvis cherche aussi tout seul quand il ne sait pas']],
+    ['Conversation', ['Parlez-lui pendant qu’il parle : il se tait et vous écoute (« attends », « stop »)', '« Retiens que… » : il s’en souviendra', 'Il résume tout seul vos anciennes conversations']],
     ['Savoir', ['« C’est qui Marie Curie ? » / « C’est quoi un trou noir ? »', '« Météo » / « Quel temps à Lyon ? »', '« Ouvre YouTube » / « Cherche… »']],
     ['Protocoles', ['« Protocole fête » : radio + HUD multicolore', '« Protocole concentration » : pomodoro 25 min', '« Protocole nuit » : HUD sombre, voix douce', '« Fin du protocole »']],
     ['Système', ['« État du système » : batterie et réseau', '« Merci, ce sera tout » : veille']],

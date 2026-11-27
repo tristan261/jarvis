@@ -294,7 +294,8 @@ const Sites = {
 function errorSpeech(e) {
   const m = (e && e.message) || String(e);
   if (m === 'RATE_LIMIT') return 'Je dois me reposer un instant, Monsieur.';
-  if (m === 'NO_KEY') return 'Il me faut une clé API Groq pour cela, Monsieur. Ajoutez-la dans les réglages.';
+  if (m === 'NO_KEY') return 'Il me faut une clé gratuite Groq ou Gemini pour réfléchir, Monsieur. Ajoutez-la dans les réglages.';
+  if (m === 'NO_MODEL') return 'Aucun de mes modèles n’est disponible pour le moment, Monsieur. Réessayez dans un instant.';
   if (m === 'BAD_KEY') return 'Votre clé API semble invalide, Monsieur.';
   if (/Permission|NotAllowed/i.test(m)) return 'Je n’ai pas accès à la caméra, Monsieur. Autorisez-la dans Chrome.';
   if (e instanceof TypeError) return 'Je n’arrive pas à joindre le service, Monsieur. Vérifiez la connexion.';

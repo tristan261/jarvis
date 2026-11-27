@@ -7,6 +7,8 @@ const Jarvis = {
   busy: false,
   waking: false,
   queue: [],            // annonces en attente (minuteurs, rappels, présence)
+  replyId: 0,           // numéro de la réponse en cours (change quand Monsieur interrompt)
+  abortCtrl: null,
   sleepAfterSpeech: false,
   ACTIVE_MS: 20000,
 
@@ -29,6 +31,7 @@ const Jarvis = {
     // 2. Reconnaissance vocale
     if (Ears.init()) {
       Ears.onFinal = (t, tEnd) => this.onHeard(t, tEnd);
+      Ears.onBarge = (t) => this.isBargeIn(t) && this.interrupt();
       Ears.onInterim = (t) => { HUD.interim(t); if (this.mode === 'standby' && WAKE_RE.test(t)) HUD.setState('listening'); };
       Ears.start();
     } else {
@@ -45,7 +48,7 @@ const Jarvis = {
     Weather.refresh();
     setInterval(() => Weather.refresh(), 15 * 60 * 1000);
     setInterval(() => { Timers.tick(); Reminders.tick(); Jobs.tick(); this.checkWindow(); }, 500);
-    if (Store.get('groqkey', '')) HUD.indicator('ai', true);
+    if (Providers.available().length) HUD.indicator('ai', true);
     Brain.warmup();          // ouvre la connexion Groq à l'avance
     Voice.warmup();          // charge le moteur vocal à l'avance
 
@@ -118,9 +121,40 @@ const Jarvis = {
 
   // Poing fermé : Jarvis se tait
   hush() {
+    this.replyId++;
+    try { this.abortCtrl && this.abortCtrl.abort(); } catch (e) {}
     this.queue = [];
     Voice.stop();
+    this.busy = false;
     HUD.toast('Silence, Monsieur.', 1200);
+  },
+
+  // Monsieur parle pendant que Jarvis parle : est-ce vraiment lui, ou l'écho de la voix de Jarvis ?
+  isBargeIn(text) {
+    const t = norm(text);
+    if (/\b(stop|stoppe|arrete|arretez|tais toi|taisez vous|silence|attends|attendez|chut|ca suffit|jarvis)\b/.test(t)) return true;
+    const words = t.split(' ').filter((w) => w.length > 1);
+    if (words.length < 3) return false;
+    const ref = new Set(norm(Voice.spokenText).split(' '));
+    const overlap = words.filter((w) => ref.has(w)).length / words.length;
+    return overlap < 0.5;      // moins de la moitié des mots en commun avec ce que dit Jarvis → c'est Monsieur
+  },
+
+  // Interruption : Jarvis se tait immédiatement, abandonne sa réponse et écoute
+  interrupt() {
+    if (!Voice.speaking && !this.busy) return false;
+    this.replyId++;
+    try { this.abortCtrl && this.abortCtrl.abort(); } catch (e) {}
+    this.queue = [];
+    Voice.stop();
+    this.busy = false;
+    Clap.muted = false;
+    Ears.speaking = false;
+    this.goActive();
+    HUD.setState('listening');
+    Sound.blip(660);
+    Debug.cur = null;
+    return true;
   },
 
   checkWindow() {
@@ -161,7 +195,10 @@ const Jarvis = {
     HUD.setState('thinking');
 
     const local = Intents.match(text);
-    if (local) {
+    const web = local && local.actions.find((a) => a.type === 'recherche_web');
+    if (web) {
+      await this.streamReply(text, { web: web.texte || text });
+    } else if (local) {
       Debug.mark('reply', 'local');
       const followUps = await runActions(local.actions);
       this.busy = false;
@@ -174,49 +211,69 @@ const Jarvis = {
     if (this.sleepAfterSpeech) { this.sleepAfterSpeech = false; await this.deactivate(); }
   },
 
-  async streamReply(text) {
+  async streamReply(text, opts = {}) {
+    const id = ++this.replyId;
+    this.abortCtrl = new AbortController();
+    const signal = this.abortCtrl.signal;
     let line = null, started = false, spokenAll = [];
+    const live = () => id === this.replyId;               // faux si Monsieur a interrompu
     const vs = Voice.stream(() => Debug.mark('voice'));
     const out = (sentence) => {
-      if (!sentence) return;
-      if (!started) { started = true; HUD.setState('speaking'); Ears.pause(); Clap.muted = true; line = HUD.log('jarvis', ''); }
+      if (!sentence || !live()) return;
+      if (!started) { started = true; HUD.setState('speaking'); Ears.startSpeaking(); Clap.muted = true; line = HUD.log('jarvis', ''); }
       line.appendChild(document.createTextNode((spokenAll.length ? ' ' : '') + sentence));
       spokenAll.push(sentence);
       vs.push(sentence);
     };
+    const cbs = { onFirst: (model) => Debug.mark('reply', model), onSentence: out };
     try {
-      const r = await Brain.ask(text, { onFirst: (model) => Debug.mark('reply', model), onSentence: out });
-      const followUps = await runActions(r.actions);
-      followUps.forEach(out);
+      if (opts.web) {
+        out('Je consulte mes sources, Monsieur.');
+        Debug.mark('reply', 'recherche web');
+        await WebSearch.answer(opts.web, cbs, signal);
+      } else {
+        const r = await Brain.ask(text, cbs, { signal });
+        const web = r.actions.find((a) => a.type === 'recherche_web');
+        if (web && live()) {
+          if (!spokenAll.length) out('Je consulte mes sources, Monsieur.');
+          await WebSearch.answer(web.texte || text, cbs, signal);
+        }
+        if (live()) (await runActions(r.actions.filter((a) => a.type !== 'recherche_web'))).forEach(out);
+      }
     } catch (e) {
-      Debug.mark('reply', 'erreur');
-      const fb = LocalBrain.handle(text);
-      if (fb) { (await runActions(fb.actions)).forEach(out); out(fb.reponse); }
+      if (e.name === 'AbortError' || !live()) { /* interrompu par Monsieur */ }
       else {
-        if (e.message !== 'RATE_LIMIT' && e.message !== 'NO_KEY') HUD.indicator('ai', 'err');
-        out(errorSpeech(e));
+        Debug.mark('reply', 'erreur');
+        const fb = LocalBrain.handle(text);
+        if (fb) { (await runActions(fb.actions)).forEach(out); out(fb.reponse); }
+        else {
+          if (e.message !== 'RATE_LIMIT' && e.message !== 'NO_KEY') HUD.indicator('ai', 'err');
+          out(errorSpeech(e));
+        }
       }
     }
+    if (!live()) { vs.close(); return; }                  // interrompu : l'écoute a déjà repris
     if (!spokenAll.length) out('Bien, Monsieur.');
     this.busy = false;
     Memory.addExchange(text, spokenAll.join(' '));
     await vs.close();
-    this.afterSpeech();
+    if (live()) this.afterSpeech();
   },
 
   // ---------- Parole ----------
   async say(text) {
+    const id = ++this.replyId;
     HUD.log('jarvis', text);
     HUD.setState('speaking');
-    Ears.pause();
+    Ears.startSpeaking();
     Clap.muted = true;
     await Voice.speak(text, () => Debug.mark('voice'));
-    this.afterSpeech();
+    if (id === this.replyId) this.afterSpeech();     // sinon : interrompu, l'écoute a déjà repris
   },
 
   afterSpeech() {
     Clap.muted = false;
-    Ears.resume();
+    Ears.stopSpeaking();
     if (this.mode === 'active') { this.activeUntil = Date.now() + this.ACTIVE_MS; HUD.setState('listening'); }
     else HUD.setState(this.mode === 'offline' ? 'offline' : 'standby');
   },
@@ -290,7 +347,7 @@ const Settings = {
       Voice.rate = +$('#set-rate').value;
       Voice.speak('Bonjour Monsieur. Ma voix vous convient-elle, ou dois-je prendre des cours de diction ?');
     };
-    $('#set-forget').onclick = () => { if (confirm('Effacer toute la mémoire des conversations ?')) { Memory.clear(); HUD.toast('Mémoire effacée.'); } };
+    $('#set-forget').onclick = () => { if (confirm('Effacer toute la mémoire des conversations ?')) { Memory.clear(); this.renderMemory(); HUD.toast('Mémoire effacée.'); } };
     $('#set-delkey').onclick = () => { if (confirm('Supprimer la clé API Groq de ce navigateur ?')) { Store.del('groqkey'); HUD.indicator('ai', false); HUD.toast('Clé supprimée.'); } };
     $('#set-install').onclick = async () => { if (this.installPrompt) { this.installPrompt.prompt(); this.installPrompt = null; $('#set-install').classList.add('hidden'); } };
     window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); this.installPrompt = e; $('#set-install').classList.remove('hidden'); });
@@ -300,6 +357,20 @@ const Settings = {
       requestAnimationFrame(meter);
     };
     requestAnimationFrame(meter);
+  },
+  // Mémoire à long terme : résumé + faits, chacun supprimable
+  renderMemory() {
+    const sum = Memory.summary();
+    $('#mem-summary').textContent = sum ? 'Résumé : ' + sum : 'Pas encore de résumé (il se crée tout seul au fil des conversations).';
+    const ul = $('#mem-facts'); ul.innerHTML = '';
+    const facts = Memory.facts();
+    if (!facts.length) { ul.innerHTML = '<li class="muted">Rien pour l’instant. Dites par exemple « retiens que j’adore le jazz ».</li>'; return; }
+    facts.forEach((f, i) => {
+      const li = document.createElement('li'); li.textContent = f;
+      const x = document.createElement('button'); x.className = 'del'; x.textContent = '✕'; x.title = 'Oublier';
+      x.onclick = () => { Memory.removeFact(i); this.renderMemory(); };
+      li.appendChild(x); ul.appendChild(li);
+    });
   },
   showSens() {
     const v = +$('#set-sens').value;
@@ -329,6 +400,10 @@ const Settings = {
     $('#set-cam').checked = Store.get('handControl', true);
     $('#set-face').checked = Store.get('presence', true);
     $('#set-debug').checked = Debug.enabled;
+    $('#set-barge').checked = Store.get('bargeIn', true);
+    $('#set-gemini').value = '';
+    $('#set-gemini').placeholder = Store.get('geminikey', '') ? '•••••• (enregistrée — laissez vide pour la garder)' : '(aucune)';
+    this.renderMemory();
     $('#set-perf').value = HandControl.setting();
     $('#set-sens').value = Store.get('handSens', 2); this.showSens();
     $('#set-perf-info').textContent = HandControl.benchRate != null
@@ -351,6 +426,9 @@ const Settings = {
     const cam = $('#set-cam').checked, face = $('#set-face').checked;
     Store.set('handControl', cam); Store.set('presence', face);
     Debug.setEnabled($('#set-debug').checked);
+    Store.set('bargeIn', $('#set-barge').checked);
+    const gk = $('#set-gemini').value.trim();
+    if (gk) { Store.set('geminikey', gk); Providers.cooldown.gemini = 0; Brain.warmup(); HUD.indicator('ai', true); }
     Store.set('perfMode', $('#set-perf').value);
     Store.set('handSens', +$('#set-sens').value); HandControl.resetFilters();
     if (HandControl.enabled) HandControl.applyPerf(); else document.body.classList.toggle('perf', $('#set-perf').value === 'on');
@@ -401,15 +479,16 @@ window.addEventListener('DOMContentLoaded', () => {
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 
   // Écran d'initialisation
-  const hasKey = !!Store.get('groqkey', '');
+  const hasKey = !!(Store.get('groqkey', '') || Store.get('geminikey', ''));
   if (hasKey) $('#setup-key').placeholder = '•••••• (déjà enregistrée)';
   $('#setup-city').value = Store.get('city', '');
   if (!/Chrome/.test(navigator.userAgent) || /OPR/.test(navigator.userAgent)) $('#setup-error').textContent = 'Conseil : utilisez Google Chrome pour la reconnaissance vocale.';
   $('#setup-go').onclick = async () => {
-    const key = $('#setup-key').value.trim();
-    if (!key && !hasKey) { $('#setup-error').textContent = 'Veuillez saisir votre clé API Groq.'; return; }
+    const key = $('#setup-key').value.trim(), gem = $('#setup-gemini').value.trim();
+    if (!key && !gem && !hasKey) { $('#setup-error').textContent = 'Veuillez saisir une clé gratuite Groq (ou Gemini).'; return; }
     if (key && !key.startsWith('gsk_')) { $('#setup-error').textContent = 'La clé Groq doit commencer par « gsk_ ».'; return; }
     if (key) Store.set('groqkey', key);
+    if (gem) Store.set('geminikey', gem);
     Store.set('city', $('#setup-city').value.trim());
     $('#setup').classList.add('hidden');
     await Jarvis.activate();

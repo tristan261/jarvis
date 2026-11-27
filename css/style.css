@@ -468,3 +468,8 @@ body.perf #radial .hub::before { animation: none; }
 body.perf .reticle .rt { animation: none; }
 body.perf #bg-grid { -webkit-mask-image: none; mask-image: none; opacity: .5; }
 body.perf .panel.grabbed { box-shadow: none !important; outline: 2px solid var(--gold); }
+
+/* Mémoire dans les réglages */
+#mem-box { max-height: 180px; overflow-y: auto; border: 1px solid var(--cyan-dim); padding: 8px 10px; font-size: 14px; background: rgba(0,0,0,.25); }
+#mem-facts { margin: 6px 0 0; padding-left: 18px; }
+#mem-facts li { margin: 3px 0; }

@@ -182,6 +182,9 @@
       <input id="setup-key" type="password" placeholder="gsk_…" autocomplete="off">
       <small class="muted">Créez-la gratuitement sur console.groq.com → API Keys. Elle reste uniquement dans ce navigateur.</small>
     </div>
+    <label>Clé Google Gemini <span class="muted">(facultative)</span></label>
+    <input id="setup-gemini" type="password" placeholder="AIza…" autocomplete="off">
+    <small class="muted">Gratuite sur aistudio.google.com : Jarvis l’utilise en secours si Groq est saturé.</small>
     <label>Votre ville (pour la météo)</label>
     <input id="setup-city" placeholder="Paris" autocomplete="off">
     <button id="setup-go" class="big">INITIALISER</button>
@@ -196,6 +199,9 @@
     <div class="card-title">RÉGLAGES</div>
     <label>Clé API Groq</label>
     <input id="set-key" type="password" placeholder="(inchangée)" autocomplete="off">
+    <label>Clé API Google Gemini <span class="muted">(facultative, gratuite — secours et vision)</span></label>
+    <input id="set-gemini" type="password" placeholder="(aucune)" autocomplete="off">
+    <small class="muted">Créez-la sur aistudio.google.com → « Get API key ». Si Groq est saturé ou hors quota, Jarvis bascule automatiquement sur Gemini.</small>
     <label>Ville</label>
     <input id="set-city" autocomplete="off">
     <label>Thème</label>
@@ -223,6 +229,9 @@
     <small class="muted" id="set-perf-info"></small>
     <label class="check"><input id="set-face" type="checkbox"> Détection de présence (« Bon retour, Monsieur »)</label>
     <label class="check"><input id="set-debug" type="checkbox"> Chrono de debug (temps de réponse)</label>
+    <label class="check"><input id="set-barge" type="checkbox"> M’interrompre quand je parle (meilleur avec un casque ou des écouteurs)</label>
+    <label>Ce que Jarvis sait de vous</label>
+    <div id="mem-box"><div id="mem-summary" class="muted"></div><ul id="mem-facts"></ul></div>
     <div class="row gap">
       <button id="set-test-voice">Tester la voix</button>
       <button id="set-install" class="hidden">Installer l'application</button>
@@ -249,6 +258,7 @@
 <script src="js/vision.js"></script>
 <script src="js/presence.js"></script>
 <script src="js/brain.js"></script>
+<script src="js/websearch.js"></script>
 <script src="js/intents.js"></script>
 <script src="js/hands.js"></script>
 <script src="js/app.js"></script>

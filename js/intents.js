@@ -167,6 +167,11 @@ const Intents = {
       if (key || domain) return { reponse: `J'ouvre ${shown}, Monsieur.`, actions: [{ type: 'ouvrir_site', url: key ? Sites.MAP[key] : domain, secondes: 0, texte: '' }] };
     }
 
+    // ----- Actualité / recherche web (sources gratuites) -----
+    if (/(actualit|\bactus?\b|quoi de neuf|nouvelles du jour|derni[eè]res nouvelles|derni[eè]res infos|infos du jour|les infos\b|les news|flash info|qu'est[- ]ce qui se passe|que se passe[- ]t[- ]il|qui a gagn[ée]|r[ée]sultats? (du|de la|des) (match|[ée]lection|course|tournoi)|score (du|de la) match)/.test(t)
+        || /^(renseigne[- ]toi|informe[- ]toi|fais une recherche|que dit internet|cherche sur le web|recherche sur le web|cherche en ligne)\b/.test(t))
+      return { reponse: '', actions: [A('recherche_web', raw)] };
+
     // ----- Wikipédia -----
     if ((m = t.match(/^(?:dis[- ]moi |sais[- ]tu |tu sais )?(?:c'est qui|qui est|qui était|qui etait|qui sont|qui étaient|c'est quoi|qu'est[- ]ce que c'est que|qu'est[- ]ce qu'(?:un|une)|parle[- ]moi de|parle[- ]moi d')\s*(.+)$/))) {
       const subject = (/qu'est[- ]ce qu'(un|une)/.test(t) ? t.match(/qu'est[- ]ce qu'(un|une)/)[1] + ' ' : '') + m[1];

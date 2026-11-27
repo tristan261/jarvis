@@ -1,7 +1,7 @@
 # J.A.R.V.I.S. — assistant vocal holographique
 
 Assistant vocal inspiré de Jarvis, 100 % HTML/CSS/JavaScript, pour **Google Chrome** (PC, et téléphone en mode simplifié).
-Gratuit : cerveau **Groq** (clé `gsk_…`), météo Open-Meteo, radios radio-browser.info, résumés Wikipédia, MediaPipe pour la main et le visage.
+Gratuit : cerveau **Groq** (clé `gsk_…`) avec **Google Gemini** en secours (clé AI Studio facultative), météo Open-Meteo, radios radio-browser.info, résumés Wikipédia, MediaPipe pour la main et le visage.
 
 ## Démarrage
 1. Ouvrez le site dans Chrome, saisissez votre clé API Groq (gratuite sur console.groq.com) et votre ville, cliquez **INITIALISER**.
@@ -61,3 +61,13 @@ Le chrono de debug (⚙) affiche les analyses/s de la main.
 - Le curseur suit le milieu pouce-index (stable pendant le pincement) et vise la position d'il y a 140 ms au moment du pincement.
 - Tolérance de 30 px et effet « aimant » autour des boutons du dock et du menu radial ; le curseur ralentit au-dessus d'un bouton.
 - Pincement plus facile à déclencher et plus difficile à lâcher par accident ; un panneau tenu survit à 0,8 s de perte de suivi.
+
+## Cerveau et conversation (Lot 1)
+- **Deux fournisseurs gratuits** : Groq en principal (`gpt-oss-20b` rapide, `gpt-oss-120b` pour les questions complexes) et **Google Gemini** en secours (`gemini-3.5-flash-lite`, `gemini-3.8-flash`). Si Groq est saturé, hors quota ou injoignable, Jarvis bascule tout seul sur Gemini et met Groq au repos 60 s. Gemini sert aussi de secours pour la vision.
+- **Actualité / web** : outil de recherche web de Groq (`browser_search`) s'il est accessible gratuitement ; sinon articles de presse du jour (GDELT, gratuit) + Wikipédia, synthétisés par l'IA, sources cliquables affichées. Limites honnêtes : `groq/compound` a été arrêté par Groq (21/09/2026) et la recherche Google de Gemini 3 n'est pas gratuite.
+- **Interruption** : parlez pendant que Jarvis parle, il se tait, abandonne sa réponse (requête annulée) et vous écoute. Il reconnaît l'écho de sa propre voix pour ne pas s'interrompre lui-même ; avec un casque, c'est parfait. Désactivable dans ⚙.
+- **Mémoire à long terme** : faits durables sur vous (« retiens que… » ou détectés automatiquement), résumé automatique des anciennes conversations (économise le quota), visibles et supprimables dans ⚙.
+- **Oral propre** : aucun markdown, lien ou référence n'est jamais lu à voix haute.
+
+## Tests automatiques
+Dossier `tests/` (non publié sur le site) : `lot1.test.js`, `fonctions.test.js`, `reactivite.test.js` (+ `faux-groq.js`), `appareil-lent.test.js`, `precision-main.test.js`, `deplacement-panneaux.test.js`.
