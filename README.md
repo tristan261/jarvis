@@ -1,5 +1,7 @@
 # J.A.R.V.I.S. — assistant vocal holographique
 
+**Adresse : https://tristan261.github.io/jarvis/** (GitHub Pages, gratuit, mis à jour à chaque envoi sur la branche `main`).
+
 Assistant vocal inspiré de Jarvis, 100 % HTML/CSS/JavaScript, pour **Google Chrome** (PC, et téléphone en mode simplifié).
 Gratuit : cerveau **Groq** (clé `gsk_…`) avec **Google Gemini** en secours (clé AI Studio facultative), météo Open-Meteo, radios radio-browser.info, résumés Wikipédia, MediaPipe pour la main et le visage.
 

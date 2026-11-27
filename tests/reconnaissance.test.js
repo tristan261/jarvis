@@ -4,7 +4,15 @@
 const { chromium } = require('playwright');
 const { execSync } = require('child_process');
 const URL = process.argv[2] || 'http://localhost:8772/';
-const OLD = (() => { try { return execSync('git show HEAD:js/recognition.js', { cwd: __dirname + '/..' }).toString(); } catch (e) { return null; } })();
+// « Ancien code » = la version de recognition.js juste avant le correctif (celle qui donnait « droite »)
+const OLD = (() => {
+  try {
+    const cwd = __dirname + '/..';
+    const commits = execSync('git log --format=%H -- js/recognition.js', { cwd }).toString().trim().split('\n');
+    for (const c of commits) { const src = execSync(`git show ${c}:js/recognition.js`, { cwd }).toString(); if (src.includes('handleResult(results)')) return src; }
+  } catch (e) {}
+  return null;
+})();
 
 (async () => {
   const b = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] });
