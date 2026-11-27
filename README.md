@@ -1,10 +1,47 @@
-# J.A.R.V.I.S. — assistant vocal web
+# J.A.R.V.I.S. — assistant vocal holographique
 
-Assistant vocal inspiré de Jarvis (Iron Man), 100 % HTML/CSS/JavaScript, pour Google Chrome sur PC.
+Assistant vocal inspiré de Jarvis, 100 % HTML/CSS/JavaScript, pour **Google Chrome** (PC, et téléphone en mode simplifié).
+Gratuit : cerveau **Groq** (clé `gsk_…`), météo Open-Meteo, radios radio-browser.info, résumés Wikipédia, MediaPipe pour la main et le visage.
 
-- Réveil par **double clap** (Web Audio API, seuil réglable) ou en disant **« Jarvis »**
-- Cerveau : **API Groq gratuite** (modèle llama-3.3-70b-versatile, clé `gsk_` saisie au premier lancement, stockée dans le localStorage)
-- Voix française (speechSynthesis), HUD plein écran avec arc reactor animé
-- **Contrôle à la main** (MediaPipe Hands) : pincer pour attraper un panneau, relâcher pour le poser
-- Commandes : sites web, minuteurs, rappels, notes, météo (Open-Meteo), mémoire des conversations
-- Briefing au réveil : salutation, météo, rappels du jour
+## Démarrage
+1. Ouvrez le site dans Chrome, saisissez votre clé API Groq (gratuite sur console.groq.com) et votre ville, cliquez **INITIALISER**.
+2. Autorisez le **micro** et la **caméra**.
+3. **Frappez deux fois dans vos mains** (ou dites « Jarvis », ou montrez la main ouverte 1 s) : séquence de démarrage, puis « Bonjour Monsieur, tous les systèmes sont opérationnels » et le briefing (heure, météo, rappels, tâches).
+
+## Commandes vocales
+| Domaine | Exemples |
+|---|---|
+| Affichage | « Jarvis, active » (mode réalité augmentée : webcam en fond + hologrammes) · « Jarvis, désactive » (repli et veille) · « thème rouge » / « thème bleu » |
+| Vision | « Qu'est-ce que je tiens ? » · « Qu'est-ce que tu vois ? » (photo envoyée au modèle vision de Groq) |
+| Présence | Retour devant la caméra après plus de 5 min d'absence → « Bon retour, Monsieur » |
+| Tâches en cours | « Lance une tâche : réviser, 20 minutes » → carte avec barre de progression |
+| Liste à faire | « Ajoute acheter du pain à ma liste » · « C'est fait acheter du pain » · « Lis ma liste » · « Vide ma liste » |
+| Temps | « Minuteur de 10 minutes pour les pâtes » · « Rappelle-moi d'appeler maman à 18 h » · « Quelle heure est-il ? » |
+| Notes & mémoire | « Note que… » · « Supprime la note 2 » · « Retiens que j'aime le jazz » · « Oublie tout » |
+| Musique | « Mets une radio jazz / lofi / rock / électro / info » · « Monte le son » · « Baisse le son » · « Volume à 30 » · « Radio suivante » · « Stop la musique » |
+| Savoir | « C'est qui Marie Curie ? » · « C'est quoi un trou noir ? » (résumé Wikipédia lu + panneau avec image) · « Quel temps à Lyon ? » · « Ouvre YouTube » · « Cherche… » |
+| Protocoles | « Protocole fête » (radio + HUD multicolore) · « Protocole concentration » (pomodoro 25 min, HUD épuré) · « Protocole nuit » (HUD sombre, voix douce) · « Fin du protocole » |
+| Système | « État du système » (batterie, réseau) · « Qu'est-ce que tu sais faire ? » (panneau Aide) · « Merci, ce sera tout » |
+| Panneaux | « Ouvre la météo » · « Ferme les notes »… |
+
+Les commandes courantes sont reconnues **localement** (instantané, et ça marche même quand le quota gratuit Groq est atteint). Le reste part vers Groq (`llama-3.3-70b-versatile`). Si la limite gratuite est atteinte : « Je dois me reposer un instant, Monsieur ».
+
+## Gestes de la main (webcam)
+| Geste | Effet |
+|---|---|
+| Pointer l'index 1 s sur un bouton du dock ou du menu (anneau de progression) | Activer |
+| Pincer (pouce + index) | Cliquer / attraper un panneau (contour doré) |
+| Bouger en pinçant, puis relâcher | Déplacer puis poser le panneau |
+| Deux mains pincées qu'on écarte | Agrandir le panneau |
+| Lancer un panneau vers le bord | Le fermer (rouvrir depuis le dock) |
+| Main ouverte immobile 1 s | Menu radial autour de la main (ou réveil depuis la veille) |
+| Poing fermé | Jarvis se tait |
+| Balayage gauche / droite | Panneau suivant / précédent |
+
+## Application
+Installable (PWA) : icône ⊕ dans la barre d'adresse de Chrome, ou ⚙ → « Installer l'application ». S'ouvre en plein écran.
+
+## Technique
+- Analyse de la main dans un Web Worker (MediaPipe Tasks Vision, GPU si disponible) : l'affichage reste à 60 images/s, mouvement lissé.
+- `js/vendor/vision_bundle.js` : copie de MediaPipe Tasks Vision 0.10.14 (Apache 2.0, voir `js/vendor/LICENSE-mediapipe.txt`).
+- Ajouter un protocole : une entrée dans `Protocols.list` (`js/modes.js`).

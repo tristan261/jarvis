@@ -20,11 +20,19 @@ const Memory = {
   clear() { Store.del('history'); Store.del('facts'); }
 };
 
+// Traduit une erreur HTTP de Groq en code compris par Jarvis
+function groqError(status, txt) {
+  if (status === 401) return 'BAD_KEY';
+  if (status === 429 || status === 413 || status >= 500 || /rate_limit|quota/i.test(txt)) return 'RATE_LIMIT';
+  return 'API ' + status + ' : ' + String(txt).slice(0, 160);
+}
+
 // ---------- Appel à Groq (API gratuite, compatible OpenAI) ----------
 const Brain = {
   URL: 'https://api.groq.com/openai/v1/chat/completions',
   MODELS: ['llama-3.3-70b-versatile', 'openai/gpt-oss-120b'], // le 2e sert de secours si le 1er est retiré
-  ACTIONS: ['ouvrir_site', 'recherche', 'minuteur', 'annuler_minuteurs', 'rappel', 'supprimer_rappels', 'note', 'supprimer_note', 'meteo', 'memoriser', 'oublier', 'veille'],
+  ACTIONS: ['ouvrir_site', 'recherche', 'minuteur', 'annuler_minuteurs', 'rappel', 'supprimer_rappels', 'note', 'supprimer_note', 'meteo', 'memoriser', 'oublier', 'veille',
+    'vision', 'wikipedia', 'radio', 'musique', 'protocole', 'theme', 'tache_ajout', 'tache_fait', 'lire_taches', 'tache_en_cours', 'ouvrir_panneau', 'fermer_panneau', 'mode_ar', 'quitter_ar', 'desactiver', 'aide', 'ecouter'],
 
   systemPrompt() {
     const now = new Date();
@@ -53,6 +61,21 @@ ACTIONS (champ "actions" ; tableau vide [] s'il n'y en a pas ; pour les champs i
 - memoriser : texte = un fait durable et utile sur Monsieur (prénom, goûts, habitudes…) qu'il vous demande de retenir ou qu'il révèle clairement.
 - oublier : efface toute votre mémoire (seulement si Monsieur le demande explicitement).
 - veille : quand Monsieur vous congédie (« merci, ce sera tout », « bonne nuit », « repos »).
+- vision : texte = la question de Monsieur sur ce que voit la webcam (« qu'est-ce que je tiens », « regarde ça »). Laissez "reponse" vide : la description sera ajoutée.
+- wikipedia : texte = le sujet (personne, lieu, notion) quand Monsieur demande « c'est qui / c'est quoi / parle-moi de ». Laissez "reponse" vide : le résumé sera lu.
+- radio : texte = style musical ou thème (jazz, lofi, rock, info…). Laissez "reponse" vide.
+- musique : texte = "stop", "pause", "reprendre", "suivante", "précédente", "plus", "moins" ou un volume en pourcentage ("30").
+- protocole : texte = "fête", "concentration", "nuit", ou "fin" pour désactiver. Laissez "reponse" vide.
+- theme : texte = "armure" (rouge et or) ou "arc" (bleu). Laissez "reponse" vide.
+- tache_ajout : texte = la tâche à ajouter à la liste à faire.
+- tache_fait : texte = la tâche terminée.
+- lire_taches : lire la liste à faire. Laissez "reponse" vide.
+- tache_en_cours : texte = nom de la tâche, secondes = durée (« lance une tâche : réviser, 20 minutes »). Laissez "reponse" vide.
+- ouvrir_panneau / fermer_panneau : texte = un de panel-weather, panel-notes, panel-tasks, panel-timer, panel-player, panel-search, panel-wiki, panel-help.
+- mode_ar : passer en réalité augmentée (« active », « activate »). quitter_ar : revenir à l'affichage normal.
+- desactiver : « désactive » / « deactivate » : les hologrammes se replient et vous passez en veille.
+- aide : quand Monsieur demande ce que vous savez faire.
+- ecouter : rester à l'écoute.
 
 CONTEXTE ACTUEL
 - Date et heure : ${now.toLocaleString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' })}
@@ -61,6 +84,11 @@ CONTEXTE ACTUEL
 - Notes : ${Notes.contextText()}
 - Rappels à venir : ${Reminders.contextText()}
 - Minuteurs actifs : ${Timers.contextText()}
+- Liste à faire : ${Todo.contextText()}
+- Tâches en cours : ${Jobs.contextText()}
+- Musique : ${Radio.contextText()}
+- Protocole actif : ${Protocols.contextText()} ; thème : ${Themes.current()} ; affichage : ${View.current}
+- Système : ${Status.contextText()}
 - Ce que vous savez de Monsieur : ${facts.length ? facts.join(' ; ') : 'rien de particulier pour l’instant'}`;
   },
 
@@ -68,7 +96,7 @@ CONTEXTE ACTUEL
     return fetch(this.URL, {
       method: 'POST',
       headers: { 'content-type': 'application/json', authorization: 'Bearer ' + key },
-      body: JSON.stringify({ model, messages, temperature: 0.6, max_tokens: 700, response_format: { type: 'json_object' } })
+      body: JSON.stringify({ model, messages, temperature: 0.6, max_tokens: 800, response_format: { type: 'json_object' } })
     });
   },
 
@@ -104,12 +132,7 @@ CONTEXTE ACTUEL
       // Modèle retiré ou introuvable : on passe au modèle de secours
       if (!(res.status === 404 || /model_not_found|decommissioned|does not exist/i.test(txt))) break;
     }
-    if (!res.ok) {
-      if (res.status === 401) throw new Error('BAD_KEY');
-      if (res.status === 429 || res.status === 413 || /rate_limit|quota/i.test(txt)) throw new Error('RATE_LIMIT');
-      if (res.status >= 500) throw new Error('RATE_LIMIT'); // serveurs Groq saturés
-      throw new Error('API ' + res.status + ' : ' + txt.slice(0, 160));
-    }
+    if (!res.ok) throw new Error(groqError(res.status, txt));
     const data = await res.json();
     HUD.indicator('ai', true);
     const content = (data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content) || '';
@@ -119,8 +142,7 @@ CONTEXTE ACTUEL
       const m = content.match(/\{[\s\S]*\}/);
       try { out = m && this.normalize(JSON.parse(m[0])); } catch (e2) { out = null; }
     }
-    if (!out || !out.reponse) out = { reponse: content.replace(/[{}"]/g, '').trim() || 'Je n\u2019ai pas saisi, Monsieur.', actions: out ? out.actions : [] };
-    Memory.addExchange(userText, out.reponse);
+    if (!out || (!out.reponse && !out.actions.length)) out = { reponse: content.replace(/[{}"]/g, '').trim() || 'Je n\u2019ai pas saisi, Monsieur.', actions: out ? out.actions : [] };
     return out;
   }
 };

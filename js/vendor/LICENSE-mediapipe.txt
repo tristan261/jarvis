@@ -1,0 +1,2 @@
+MediaPipe Tasks Vision 0.10.14 — copie de vision_bundle.cjs (https://www.npmjs.com/package/@mediapipe/tasks-vision).
+Copyright Google LLC. Licence Apache 2.0 : https://www.apache.org/licenses/LICENSE-2.0

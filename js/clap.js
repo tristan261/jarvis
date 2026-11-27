@@ -37,7 +37,8 @@ const Clap = {
       const now = performance.now();
       if (!inPeak) this.ambient = this.ambient * 0.98 + peak * 0.02;  // bruit de fond moyen
 
-      if (this.muted || now < cooldownUntil) { inPeak = false; return; }
+      // Ignoré quand Jarvis parle ou quand la radio joue (les percussions ressemblent à des claps)
+      if (this.muted || now < cooldownUntil || (window.Radio && Radio.isOn())) { inPeak = false; return; }
       const thr = Math.max(this.threshold, this.ambient * 4);
 
       if (!inPeak && peak > thr) { inPeak = true; peakStart = now; }
