@@ -318,3 +318,55 @@ const Proactive = {
   },
   alert(text) { Jarvis.announce(text); if (document.hidden) Notify.send('J.A.R.V.I.S.', text); }
 };
+
+// ---------- LOT 6 : sauvegarde / restauration des réglages et de la mémoire ----------
+// Fichier JSON téléchargé ; les clés API ne sont PAS incluses, sauf si Monsieur coche la case.
+const Backup = {
+  SECRET: ['groqkey', 'geminikey'],
+  SKIP: ['quotaDay', 'deadModels2', 'screenMs'],          // états techniques temporaires
+  data(withKeys) {
+    const out = {};
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (!k || !k.startsWith('jarvis.')) continue;
+      const name = k.slice(7);
+      if (this.SKIP.includes(name) || (!withKeys && this.SECRET.includes(name))) continue;
+      try { out[name] = JSON.parse(localStorage.getItem(k)); } catch (e) { /* ignoré */ }
+    }
+    return { app: 'jarvis', version: typeof VERSION !== 'undefined' ? VERSION : '', date: new Date().toISOString(), withKeys: !!withKeys, data: out };
+  },
+  export(withKeys) {
+    const json = JSON.stringify(this.data(withKeys), null, 2);
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
+    a.download = 'jarvis-sauvegarde-' + new Date().toISOString().slice(0, 10) + '.json';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    return Object.keys(this.data(withKeys).data).length;
+  },
+  // Renvoie le nombre de réglages restaurés ; lève une erreur claire si le fichier n'est pas une sauvegarde Jarvis
+  restore(text) {
+    let d; try { d = JSON.parse(text); } catch (e) { throw new Error('ce fichier n’est pas du JSON valide'); }
+    if (!d || d.app !== 'jarvis' || typeof d.data !== 'object') throw new Error('ce fichier n’est pas une sauvegarde de Jarvis');
+    let n = 0;
+    for (const [k, v] of Object.entries(d.data)) {
+      if (!/^[\w.-]{1,40}$/.test(k) || this.SKIP.includes(k)) continue;
+      if (this.SECRET.includes(k) && (typeof v !== 'string' || !v)) continue;
+      Store.set(k, v); n++;
+    }
+    return n;
+  },
+  pick() {
+    const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.json,application/json';
+    inp.onchange = async () => {
+      const f = inp.files[0]; if (!f) return;
+      try {
+        const n = this.restore(await f.text());
+        HUD.toast(`${n} réglages restaurés. Redémarrage…`, 2500);
+        Voice.speak('Sauvegarde restaurée, Monsieur. Je redémarre.');
+        setTimeout(() => location.reload(), 2200);
+      } catch (e) { Problems.show('Restauration', 'Impossible de restaurer : ' + e.message + '.'); }
+    };
+    inp.click();
+  }
+};

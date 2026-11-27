@@ -151,6 +151,7 @@ const Help = {
     ['Au quotidien', ['« Fais-moi un briefing » (météo, rappels, tâches, actus, batterie)', '« Crée un protocole matin qui donne la météo et lance la radio jazz »', '« Protocole matin » / « Liste mes protocoles » / « Supprime le protocole matin »', '« Écris un mail à Paul pour lui dire que… » (brouillon lu, puis ouvert dans Gmail)', '« Traduis bonjour en espagnol »', '« Combien font 12 fois 7 ? » / « 15 % de 80 »', '« Convertis 10 km en miles » / « 50 euros en dollars »', '« Mode dictée » … « fin de la dictée »', 'Notifications même en arrière-plan · rappel 5 min avant · pause après 1 h']],
     ['Hologrammes 3D et gestes', ['« Affiche le globe » / « Affiche le réacteur »', '« Quelle heure est-il à Tokyo ? » (le globe tourne vers la ville)', '« Montre-moi Sydney sur le globe »', 'Pincer dans l’hologramme = tourner · deux mains = zoom', 'Pincer un panneau = le déplacer · le lancer vers le bord = le fermer', 'Main ouverte 1 s = menu · poing = silence · balayage = panneau suivant', '« Calibre mes gestes »']],
     ['Onglets (extension Chrome)', ['« Liste mes onglets » / « Va sur l’onglet YouTube »', '« Ferme cet onglet » / « Ferme l’onglet météo » / « Ferme les doublons »', '« Range mes onglets » / « Cherche dans mes onglets… »', '« Mets la vidéo en pause » / « Relance la vidéo »', '« Fais une capture » / « Ouvre YouTube dans une nouvelle fenêtre »']],
+    ['Sauvegarde', ['⚙ → « Exporter mes réglages » : fichier de sauvegarde (sans les clés API)', '⚙ → « Importer » : tout restaurer', '« Aide sur les gestes » / « Aide sur les protocoles »…']],
     ['Problème ?', ['« Jarvis, il y a un bug » : copie un rapport complet à coller dans votre message', '⚙ → « Tester mes clés » : vérifie Groq et Gemini modèle par modèle', '⚙ → « Afficher ce que Jarvis entend » : sous-titres en direct']],
     ['Système', ['« État du système » : batterie et réseau', '« Merci, ce sera tout » : veille']],
     ['Gestes de la main', ['Le réticule se place entre le pouce et l’index : visez, puis pincez (il ne bouge pas pendant le pincement)', 'Pointer 1 s ou pincer : activer un bouton (les boutons du dock « aimantent » le réticule)', 'Vitesse du curseur réglable dans ⚙ (1 = très précis, 5 = très rapide)', 'Pincer un panneau : l’attraper, relâcher : le poser', 'Deux mains pincées qu’on écarte : agrandir', 'Lancer un panneau vers le bord : le fermer', 'Main ouverte 1 s : menu radial', 'Poing fermé : Jarvis se tait', 'Balayage gauche / droite : panneau suivant / précédent']]
@@ -160,5 +161,13 @@ const Help = {
       `<h4>${t.toUpperCase()}</h4><ul>${items.map((i) => `<li>${i.replace(/(« [^»]+ »)/g, '<b>$1</b>').replace(/ : (.+)$/, ' <i>: $1</i>')}</li>`).join('')}</ul>`).join('');
   },
   show() { Panels.open('panel-help'); },
-  spoken: 'Je peux vous réveiller au double clap, passer en réalité augmentée, voir ce que vous tenez, lancer des tâches chronométrées, tenir votre liste, gérer minuteurs, rappels et notes, mettre la radio, résumer Wikipédia, donner la météo et activer mes protocoles fête, concentration et nuit. Le détail est affiché, Monsieur.'
+  // « Aide sur les gestes » : lit les commandes d'une rubrique
+  topic(w) {
+    const k = norm(w);
+    const map = [[/geste|main/, 'Gestes de la main'], [/holo|globe/, 'Hologrammes 3D et gestes'], [/onglet|extension/, 'Onglets (extension Chrome)'], [/protocole/, 'Protocoles'], [/mail|calcul|conversion|dict|briefing/, 'Au quotidien'], [/vision|ecran/, 'Vision & présence'], [/musique|radio/, 'Musique'], [/minuteur|rappel/, 'Temps'], [/note/, 'Notes & mémoire'], [/tache/, 'Tâches']];
+    const name = (map.find(([re]) => re.test(k)) || [, 'Au quotidien'])[1];
+    const items = (this.SECTIONS.find((s) => s[0] === name) || [, []])[1];
+    return `${name}, Monsieur : ` + items.slice(0, 5).map((i) => i.replace(/[«»]/g, '').replace(/\s+/g, ' ')).join(' ; ') + '. Le reste est affiché.';
+  },
+  spoken: 'Je peux voir ce que vous tenez et lire votre écran, gérer vos onglets avec l’extension, afficher le globe en hologramme, faire un briefing, rédiger vos mails, calculer, convertir, traduire, prendre une dictée, gérer minuteurs, rappels, notes et tâches, mettre la radio, chercher l’actualité, et créer vos propres protocoles. Dites par exemple « aide sur les gestes ». Le détail est affiché, Monsieur.'
 };

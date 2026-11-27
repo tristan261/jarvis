@@ -376,6 +376,7 @@ async function runActions(actions) {
         case 'traduction': { const [txt, lang] = tx.split('|'); followUps.push(await Translate.run(txt, lang)); break; }
         case 'dictee': followUps.push(Dictation.start()); break;
         case 'mail': followUps.push(await Mail.compose(tx)); break;
+        case 'export': Backup.export(false); break;
         case 'briefing': followUps.push(await Briefing.full()); break;
         case 'theme': followUps.push(Themes.applyByText(tx)); break;
         case 'tache_ajout': if (tx) { Todo.add(tx); Panels.open('panel-tasks'); } break;

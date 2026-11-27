@@ -1,6 +1,6 @@
 // Diagnostic intégré : journal des événements, messages d'erreur clairs (oral + écran), rapport de bug.
 // Chargé en premier : il enregistre tout ce qui se passe, y compris les erreurs de la console et du réseau.
-const VERSION = '2026.11.28-lot5';
+const VERSION = '2026.11.28';
 
 // Masque toute clé ou jeton dans un texte (le rapport ne doit JAMAIS contenir de clé API)
 function scrub(text) {

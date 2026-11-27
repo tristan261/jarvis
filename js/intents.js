@@ -67,6 +67,12 @@ const Intents = {
     if (/ferme (le |l')?(globe|hologramme)/.test(t)) return { reponse: 'Hologramme rangé, Monsieur.', actions: [A('holo_fermer')] };
     if (/calibr(e|er|ez|ation)( (mes|les))? ?(gestes|mains?|la main)?$/.test(t) && /calibr/.test(t)) return { reponse: '', actions: [A('calibrer')] };
 
+    if (/(exporte|sauvegarde)[rz]? (mes |les )?(r[ée]glages|param[eè]tres|donn[ée]es|m[ée]moire)/.test(t)) return { reponse: 'Sauvegarde téléchargée, Monsieur, sans vos clés API.', actions: [A('export')] };
+    if ((m = t.match(/^(?:aide|help|comment (?:on fait |faire )?(?:pour )?|qu'est[- ]ce que (?:tu sais faire|je peux dire) (?:avec|pour|sur) (?:les |le |la |l')?)\s*(?:(?:sur|pour|avec|les|le|la|l')\s*)*(gestes?|mains?|hologrammes?|globe|onglets?|extension|protocoles?|mails?|e-?mails?|calculs?|conversions?|dict[ée]e|briefing|vision|[ée]cran|musique|radio|minuteurs?|rappels?|notes?|t[âa]ches?)\s*\??$/))) return { reponse: Help.topic(m[1]), actions: [A('aide')] };
+
+    if ((m = raw.replace(/[’`]/g, "'").match(/^\s*(?:retiens|souviens[- ]toi|n'oublie pas|m[ée]morise)\s+(?:bien\s+)?(?:que|qu')\s*(.+?)[.!]*$/i)))
+      return { reponse: this.pick(['C’est retenu, Monsieur.', 'Je m’en souviendrai, Monsieur.', 'Gravé dans ma mémoire, Monsieur.']), actions: [A('memoriser', 'Monsieur : ' + m[1])] };
+
     // ----- Assistant du quotidien -----
     if (/^(fais[- ]moi |donne[- ]moi |lance |je veux )?(un |le |mon )?(briefing|brief|point du jour|r[ée]sum[ée] de (la|ma) journ[ée]e|programme du jour)( complet| du jour| du matin)?$/.test(t)) return { reponse: '', actions: [A('briefing')] };
     if (/^(mode dict[ée]e|(je vais |je veux )?dicter|(lance|commence|d[ée]marre)[sz]? (une |la )?dict[ée]e|prends? (une note )?en dict[ée]e|dict[ée]e)( une note)?$/.test(t)) return { reponse: '', actions: [A('dictee')] };

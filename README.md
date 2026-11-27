@@ -14,7 +14,7 @@ Gratuit : cerveau **Groq** (clé `gsk_…`) avec **Google Gemini** en secours (c
 | Domaine | Exemples |
 |---|---|
 | Affichage | « Jarvis, active » (mode réalité augmentée : webcam en fond + hologrammes) · « Jarvis, désactive » (repli et veille) · « thème rouge » / « thème bleu » |
-| Vision | « Qu'est-ce que je tiens ? » · « Qu'est-ce que tu vois ? » (photo envoyée au modèle vision de Groq) |
+| Vision | « Qu'est-ce que je tiens ? » · « Qu'est-ce que tu vois ? » (photo envoyée à la vision gratuite Groq / Gemini) · « Regarde mon écran » |
 | Présence | Retour devant la caméra après plus de 5 min d'absence → « Bon retour, Monsieur » |
 | Tâches en cours | « Lance une tâche : réviser, 20 minutes » → carte avec barre de progression |
 | Liste à faire | « Ajoute acheter du pain à ma liste » · « C'est fait acheter du pain » · « Lis ma liste » · « Vide ma liste » |
@@ -23,10 +23,13 @@ Gratuit : cerveau **Groq** (clé `gsk_…`) avec **Google Gemini** en secours (c
 | Musique | « Mets une radio jazz / lofi / rock / électro / info » · « Monte le son » · « Baisse le son » · « Volume à 30 » · « Radio suivante » · « Stop la musique » |
 | Savoir | « C'est qui Marie Curie ? » · « C'est quoi un trou noir ? » (résumé Wikipédia lu + panneau avec image) · « Quel temps à Lyon ? » · « Ouvre YouTube » · « Cherche… » |
 | Protocoles | « Protocole fête » (radio + HUD multicolore) · « Protocole concentration » (pomodoro 25 min, HUD épuré) · « Protocole nuit » (HUD sombre, voix douce) · « Fin du protocole » |
-| Système | « État du système » (batterie, réseau) · « Qu'est-ce que tu sais faire ? » (panneau Aide) · « Merci, ce sera tout » |
+| Hologrammes | « Affiche le globe » · « Quelle heure est-il à Tokyo ? » · « Affiche le réacteur » |
+| Quotidien | « Fais-moi un briefing » · « Écris un mail à… » · « Combien font 12 fois 7 » · « Convertis 10 km en miles » · « Traduis … en anglais » · « Mode dictée » · « Crée un protocole matin qui… » |
+| Onglets (extension) | « Liste mes onglets » · « Va sur l'onglet YouTube » · « Mets la vidéo en pause » |
+| Système | « État du système » (batterie, réseau) · « Qu'est-ce que tu sais faire ? » (panneau Aide) · « Aide sur les gestes » · « Jarvis, il y a un bug » · « Merci, ce sera tout » |
 | Panneaux | « Ouvre la météo » · « Ferme les notes »… |
 
-Les commandes courantes sont reconnues **localement** (instantané, et ça marche même quand le quota gratuit Groq est atteint). Le reste part vers Groq (`llama-3.3-70b-versatile`). Si la limite gratuite est atteinte : « Je dois me reposer un instant, Monsieur ».
+Les commandes courantes sont reconnues **localement** (instantané, et ça marche même quand le quota gratuit Groq est atteint). Le reste part vers l'IA gratuite (Groq, puis Gemini en secours). Si tout est saturé : « Accordez-moi N secondes, Monsieur ».
 
 ## Gestes de la main (webcam)
 | Geste | Effet |
@@ -72,7 +75,7 @@ Le chrono de debug (⚙) affiche les analyses/s de la main.
 - **Oral propre** : aucun markdown, lien ou référence n'est jamais lu à voix haute.
 
 ## Tests automatiques
-Dossier `tests/` (non publié sur le site) : `lot1.test.js`, `fonctions.test.js`, `reactivite.test.js` (+ `faux-groq.js`), `appareil-lent.test.js`, `precision-main.test.js`, `deplacement-panneaux.test.js`.
+Dossier `tests/` (Playwright ; inoffensif sur le site) : `quota`, `reconnaissance`, `lot1`, `fonctions`, `reactivite` (+ `faux-groq.js`), `extension`, `lot3`, `lot4`, `lot5`, `lot6`, `appareil-lent`, `precision-main`, `deplacement-panneaux`. Lancement : `node tests/lot5.test.js http://localhost:8772/` (site servi localement).
 
 ## Reconnaissance vocale
 - Chaque morceau renvoyé par Chrome est suivi individuellement : la phrase est assemblée en entier (finals + intermédiaires), sans doublon, même quand Chrome réutilise un morceau ou redémarre l'écoute en pleine phrase.
@@ -97,3 +100,32 @@ Dossier `extension/` (Manifest V3) ; ZIP prêt à installer : `jarvis-extension.
 ## Vision et écran (Lot 3)
 - « Qu'est-ce que je tiens ? » : photo webcam → `qwen/qwen3.8-27b` (Groq, gratuit) puis Gemini `3.5-flash-lite` en secours ; une réponse vide fait passer au modèle suivant ; erreur exacte affichée sinon.
 - « Regarde mon écran » / « Aide-moi avec cet exercice » / « Explique cette erreur » : avec l'extension, capture directe de la page consultée (aucun clic) ; sans extension, bouton « Partager mon écran » (Chrome exige un clic), une seule image puis arrêt du partage. Consigne adaptée : exercice (démarche + réponse), erreur (cause + solution), page (résumé).
+
+## Hologrammes 3D et gestes (Lot 4)
+- **« Affiche le globe »** : globe holographique (Three.js r160 chargé depuis jsDelivr au premier affichage) avec 13 grandes villes + la vôtre, leur **heure locale** et leur **température** (Open-Meteo, une seule requête pour toutes les villes).
+- **« Quelle heure est-il à Tokyo ? »** : réponse instantanée (sans IA) et le globe pivote vers la ville (en doré). « Montre-moi Sydney sur le globe ».
+- **« Affiche le réacteur »**, « le noyau », « la double hélice » (ou le menu du panneau).
+- Manipulation : **pincer dans l'hologramme = tourner** (avec inertie), **deux mains pincées qu'on écarte = zoom** ; souris : glisser / molette.
+- Économe : rendu seulement quand le panneau est ouvert et visible, 30 i/s et moins de détails en mode Performance.
+- **Calibration des gestes** au premier lancement de la main (main ouverte → pincement → poing, ~3 s) : vos seuils de pincement personnels sont enregistrés. « Calibre mes gestes » ou ⚙ → « Calibrer mes gestes » pour recommencer ; bouton « Passer ».
+- Indicateur de geste reconnu en bas de l'écran (POINTEUR, PINCEMENT, ROTATION 3D, ZOOM 3D, POING, MAIN OUVERTE…).
+
+## Assistant du quotidien (Lot 5)
+- **Notifications système** (minuteurs, rappels, alertes) quand l'onglet de Jarvis n'est pas affiché ; un clic ramène Jarvis. À autoriser une fois (⚙ → « Activer les notifications système »). Limite de Chrome : un onglet en arrière-plan ne vérifie ses minuteries qu'environ **une fois par minute** → un rappel peut arriver jusqu'à 1 min en retard si Jarvis est caché. Chrome doit rester ouvert.
+- **Protocoles personnalisés** : « Crée un protocole matin qui donne la météo, lance la radio jazz et ouvre YouTube » → « Protocole matin ». Chaque étape est une commande normale de Jarvis (ce qu'il ne sait pas faire seul est demandé à l'IA). « Liste mes protocoles », « Supprime le protocole matin ».
+- **Briefing complet** : « Fais-moi un briefing » → heure, date, météo, rappels, tâches, minuteurs, **3 titres de l'actualité du jour** (GDELT, gratuit), batterie.
+- **Mail** : « Écris un mail à Paul pour lui dire que… » → brouillon rédigé par l'IA, **lu à voix haute**, affiché (modifiable) et ouvert dans **Gmail** (fenêtre de rédaction pré-remplie ; vous relisez et cliquez sur Envoyer — Jarvis n'envoie jamais rien seul). Adresse dictée reconnue (« paul point martin arobase gmail point com »).
+- **Calculs** locaux et instantanés (« combien font 12 fois 7 », « 15 % de 80 », « racine carrée de 144 », parenthèses), **conversions** (longueurs, masses, volumes, vitesses, températures, durées) et **devises** au cours du jour (open.er-api.com, gratuit). **Traduction** : « Traduis … en espagnol ».
+- **Dictée** : « Mode dictée » → tout ce que vous dites est noté (« virgule », « point », « à la ligne » compris) jusqu'à « fin de la dictée » → enregistré dans les Notes.
+- **Alertes proactives** (désactivables dans ⚙) : rappel **5 min avant**, **pause conseillée après 1 h d'écran**, batterie faible.
+
+## Sauvegarde (Lot 6)
+⚙ → **Exporter mes réglages** : fichier JSON (réglages, mémoire, notes, tâches, rappels, protocoles, calibration). **Les clés API ne sont pas incluses**, sauf si vous cochez la case. ⚙ → **Importer** pour tout restaurer (sur un autre ordinateur par exemple).
+
+## Ce qui n'est pas possible gratuitement dans un navigateur (et l'alternative choisie)
+- Lire les en-têtes `x-ratelimit` de Groq : bloqué par Groq côté navigateur → refus et consommation réelle lus dans les réponses.
+- Recherche Google intégrée de Gemini : payante → presse du jour GDELT + Wikipédia.
+- Envoyer un mail tout seul : impossible sans serveur ni accès à votre compte → brouillon ouvert dans Gmail, un clic sur Envoyer.
+- Rappels à la seconde près onglet caché ou Chrome fermé : impossible pour une page web → notification système, à ±1 min, Chrome ouvert.
+- Voir l'écran sans clic : impossible sans extension → l'extension Jarvis capture la page consultée.
+- Confidentialité : l'offre gratuite de Gemini peut utiliser les données envoyées (dont les images de la webcam) pour améliorer les produits Google.

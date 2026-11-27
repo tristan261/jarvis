@@ -387,6 +387,8 @@ const Settings = {
     $('#set-rate').oninput = (e) => { $('#set-rate-val').textContent = (+e.target.value).toFixed(2); };
     $('#set-theme').onchange = (e) => Themes.apply(e.target.value);
     $('#set-silence').oninput = () => this.showSilence();
+    $('#set-export').onclick = () => { const n = Backup.export($('#set-export-keys').checked); HUD.toast(`Sauvegarde téléchargée (${n} réglages)${$('#set-export-keys').checked ? ', clés API incluses : gardez ce fichier pour vous' : ', sans les clés API'}.`, 4000); };
+    $('#set-import').onclick = () => Backup.pick();
     $('#set-proactive').onchange = () => Store.set('proactive', $('#set-proactive').checked);
     $('#set-notif').onclick = async () => { await Notify.ensure(); this.showNotif(); if (Notify.granted()) Notify.send('J.A.R.V.I.S.', 'Les notifications sont activées, Monsieur.'); };
     $('#set-calib').onclick = () => { this.close && this.close(); Calib.start(); };
