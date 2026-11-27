@@ -1,0 +1,5 @@
+hand_landmarker_lite.task : modèle MediaPipe « lite » pour le mode Performance.
+Assemblé à partir des fichiers officiels de Google (licence Apache 2.0) :
+ - hand_detector.tflite : celui du hand_landmarker.task officiel (MediaPipe Tasks) ;
+ - hand_landmarks_detector.tflite : hand_landmark_lite.tflite (MediaPipe Hands), auquel on a ajouté
+   les métadonnées (normalisation + handedness.txt) du modèle complet avec tflite-support.

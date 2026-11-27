@@ -19,7 +19,9 @@ const Presence = {
     this.lastSeen = Date.now();
     // Une analyse toutes les 700 ms suffit et préserve la fluidité
     this.timer = setInterval(() => {
-      if (!this.enabled || video.readyState < 2) return;
+      if (!this.enabled || video.readyState < 2 || document.hidden) return;
+      // Une main suivie = Monsieur est là : inutile de chercher son visage (économise le processeur)
+      if (HandControl.enabled && performance.now() - HandControl.lastHandAt < 3000) { this.update(true); return; }
       try {
         const r = this.detector.detectForVideo(video, performance.now());
         this.update(r.detections && r.detections.length > 0);

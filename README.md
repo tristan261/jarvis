@@ -45,3 +45,12 @@ Installable (PWA) : icône ⊕ dans la barre d'adresse de Chrome, ou ⚙ → « 
 - Analyse de la main dans un Web Worker (MediaPipe Tasks Vision, GPU si disponible) : l'affichage reste à 60 images/s, mouvement lissé.
 - `js/vendor/vision_bundle.js` : copie de MediaPipe Tasks Vision 0.10.14 (Apache 2.0, voir `js/vendor/LICENSE-mediapipe.txt`).
 - Ajouter un protocole : une entrée dans `Protocols.list` (`js/modes.js`).
+
+## Mode Performance (Chromebook, PC peu puissant)
+Au démarrage de la main, JARVIS chronomètre la détection sur l'appareil (CPU **et** GPU, il garde le plus rapide).
+Sous 25 analyses/s, le mode Performance s'active tout seul (forçable dans ⚙ : Automatique / Toujours / Jamais) :
+modèle de main « lite » (`models/hand_landmarker_lite.task`), 1 seule main (2 pendant qu'un panneau est tenu),
+images de 256 px, ~18 analyses/s avec curseur à 60 i/s (filtre One Euro + prédiction), squelette masqué,
+visage non analysé tant qu'une main est suivie, HUD allégé (moins d'anneaux, pas d'ombres).
+Dans tous les modes : aucune main depuis 3 s → balayage léger 2 fois/s ; onglet caché → détection arrêtée.
+Le chrono de debug (⚙) affiche les analyses/s de la main.

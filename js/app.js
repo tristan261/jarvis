@@ -248,11 +248,18 @@ const Debug = {
     if (what === 'voice' && c.voice === null) { c.voice = now; this.render(); this.cur = null; }
   },
   fmt(ms) { return ms == null ? '—' : (ms / 1000).toFixed(2) + ' s'; },
+  handLine() {
+    const H = HandControl;
+    if (!H.enabled) return '<div class="dm">MAIN : désactivée</div>';
+    const state = document.hidden ? 'onglet caché' : H.idle ? 'veille (balayage 2×/s)' : 'suivi actif';
+    const lowRate = !H.idle && H.rate < (H.perf ? 14 : 22);
+    return `<div class="dm">MAIN : <b${lowRate ? ' class="slow"' : ''}>${H.rate.toFixed(0)} analyses/s</b> · ${H.lastMs ? H.lastMs.toFixed(0) : '—'} ms · ${H.delegate || '?'} · ${H.perf ? 'PERFORMANCE (lite, 256 px)' : 'normal (complet, 640 px)'} · ${state}</div>`;
+  },
   render() {
     const el = $('#debug-chrono');
     el.classList.toggle('hidden', !this.enabled);
     if (!this.enabled) return;
-    el.innerHTML = '<div class="dh">CHRONO <span>parole→texte · →réponse · →voix = total</span></div>' +
+    el.innerHTML = this.handLine() + '<div class="dh">CHRONO <span>parole→texte · →réponse · →voix = total</span></div>' +
       this.history.map((c) => {
         const a = c.recog - c.end, b = c.reply != null ? c.reply - c.recog : null;
         const v = c.voice != null ? c.voice - (c.reply != null ? c.reply : c.recog) : null, t = c.voice != null ? c.voice - c.end : null;
@@ -261,7 +268,11 @@ const Debug = {
       }).join('');
     el.querySelectorAll('.dt').forEach((d, i) => (d.textContent = '« ' + this.history[i].text.slice(0, 48) + ' »'));
   },
-  setEnabled(on) { this.enabled = on; Store.set('debugChrono', on); this.render(); if (on && !this.history.length) { $('#debug-chrono').innerHTML = '<div class="dh">CHRONO</div><div class="dr">Parlez à Jarvis pour mesurer…</div>'; } }
+  setEnabled(on) {
+    this.enabled = on; Store.set('debugChrono', on); this.render();
+    clearInterval(this._t);
+    if (on) this._t = setInterval(() => this.render(), 1000);   // rafraîchit les analyses/s de la main
+  }
 };
 
 // ---------- Réglages ----------
@@ -313,6 +324,10 @@ const Settings = {
     $('#set-cam').checked = Store.get('handControl', true);
     $('#set-face').checked = Store.get('presence', true);
     $('#set-debug').checked = Debug.enabled;
+    $('#set-perf').value = HandControl.setting();
+    $('#set-perf-info').textContent = HandControl.benchRate != null
+      ? `Mesure : ${HandControl.benchRate.toFixed(0)} analyses/s possibles sur ${HandControl.delegate} (${HandControl.model === 'lite' ? 'modèle lite' : 'modèle complet'}) → mode ${HandControl.perf ? 'Performance' : 'normal'}${HandControl.setting() === 'auto' ? ' (automatique, seuil : 25/s)' : ' (forcé)'}.`
+      : 'Mesuré au premier démarrage de la main.';
     this.showThr();
     this.fillVoices();
     $('#settings').classList.remove('hidden');
@@ -330,6 +345,8 @@ const Settings = {
     const cam = $('#set-cam').checked, face = $('#set-face').checked;
     Store.set('handControl', cam); Store.set('presence', face);
     Debug.setEnabled($('#set-debug').checked);
+    Store.set('perfMode', $('#set-perf').value);
+    if (HandControl.enabled) HandControl.applyPerf(); else document.body.classList.toggle('perf', $('#set-perf').value === 'on');
     if (Jarvis.mode !== 'offline') {
       if (cam && !HandControl.enabled) HandControl.start().catch((e) => HUD.toast('Webcam : ' + e.message));
       if (!cam && HandControl.enabled) HandControl.stop();

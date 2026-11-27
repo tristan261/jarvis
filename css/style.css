@@ -445,6 +445,8 @@ input[type=range] { accent-color: var(--cyan); }
 /* ================= Chrono de debug ================= */
 #debug-chrono { position: fixed; left: 18px; bottom: 18px; z-index: 60; width: 330px; font-family: ui-monospace, Consolas, monospace; font-size: 12px;
   background: rgba(0, 8, 16, .88); border: 1px solid var(--amber); color: #cfe; padding: 6px 9px; pointer-events: none; }
+#debug-chrono .dm { color: #cfe; margin-bottom: 5px; padding-bottom: 4px; border-bottom: 1px solid rgba(255,184,77,.3); }
+#debug-chrono .dm b { color: #7dffb0; }
 #debug-chrono .dh { color: var(--amber); letter-spacing: 2px; margin-bottom: 4px; }
 #debug-chrono .dh span { letter-spacing: 0; color: var(--muted); font-size: 10px; margin-left: 6px; }
 #debug-chrono .dr { padding: 2px 0; border-top: 1px solid rgba(255,184,77,.15); }
@@ -452,3 +454,17 @@ input[type=range] { accent-color: var(--cyan); }
 #debug-chrono .slow { color: #ff7a7a !important; }
 #debug-chrono i { color: var(--cyan); font-style: normal; }
 #debug-chrono .dt { color: var(--muted); font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ================= Mode Performance (appareils peu puissants) =================
+   Moins de cercles qui tournent, pas d'ombres ni de lueurs, pas de balayage d'écran. */
+body.perf #bg-scan, body.perf #reactor .r5, body.perf #reactor .r3, body.perf .panel::after, body.perf .job .jp::after { display: none; }
+body.perf #reactor .r2 { animation: none; }
+body.perf #reactor .r1, body.perf #reactor .core, body.perf .panel, body.perf .panel.hover, body.perf #dock,
+body.perf .dock-btn, body.perf .radial-item, body.perf .reticle .rt, body.perf .reticle .rd, body.perf .bar > div, body.perf .vol > div,
+body.perf .job .jp > div, body.perf #debug-chrono, body.perf .ind.on { box-shadow: none !important; }
+body.perf .panel::before, body.perf .ph-icon, body.perf .dock-btn svg, body.perf .radial-item svg, body.perf .dock-btn::after { filter: none; }
+body.perf .brand, body.perf #clock-time, body.perf #status, body.perf #transcript .line, body.perf .boot-title { text-shadow: none; }
+body.perf #radial .hub::before { animation: none; }
+body.perf .reticle .rt { animation: none; }
+body.perf #bg-grid { -webkit-mask-image: none; mask-image: none; opacity: .5; }
+body.perf .panel.grabbed { box-shadow: none !important; outline: 2px solid var(--gold); }

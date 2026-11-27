@@ -4,9 +4,33 @@
 //  • Pincer un panneau = l'attraper (contour doré), relâcher = le poser, lancer vers le bord = le fermer
 //  • Deux mains pincées qu'on écarte = agrandir le panneau
 //  • Main ouverte immobile 1 s = menu radial ; poing fermé = Jarvis se tait ; balayage = panneau suivant / précédent
+// Filtre One Euro : lisse fort à l'arrêt (pas de tremblement), presque pas en mouvement (pas de traînée).
+// Il fournit aussi la vitesse filtrée, utilisée pour prédire la position entre deux détections.
+class OneEuro {
+  constructor(minCutoff = 1.2, beta = 0.015, dCutoff = 1.0) { this.minCutoff = minCutoff; this.beta = beta; this.dCutoff = dCutoff; this.x = null; this.dx = 0; this.t = 0; }
+  static alpha(cutoff, dt) { const tau = 1 / (2 * Math.PI * cutoff); return 1 / (1 + tau / dt); }
+  filter(value, tMs) {
+    if (this.x === null) { this.x = value; this.t = tMs; return value; }
+    const dt = Math.max(1e-3, (tMs - this.t) / 1000); this.t = tMs;
+    const rawDx = (value - this.x) / dt;
+    this.dx += OneEuro.alpha(this.dCutoff, dt) * (rawDx - this.dx);
+    const cutoff = this.minCutoff + this.beta * Math.abs(this.dx);
+    this.x += OneEuro.alpha(cutoff, dt) * (value - this.x);
+    return this.x;
+  }
+}
+
 const HandControl = {
   MODEL: 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task',
-  DETECT_MS: 33,       // ~30 analyses/s ; l'affichage, lui, est lissé à 60 i/s
+  MODEL_LITE: new URL('models/hand_landmarker_lite.task', location.href).href,   // mode Performance (2,5× plus léger)
+  DETECT_MS: 33,       // mode normal : ~30 analyses/s
+  PERF_DETECT_MS: 55,  // mode Performance : ~18 analyses/s (le curseur reste à 60 i/s grâce à la prédiction)
+  PREDICT: 0.8,        // part de la vitesse utilisée pour anticiper (0 = aucune prédiction)
+  SCAN_MS: 500,        // aucune main depuis 3 s : simple balayage 2 fois par seconde
+  IDLE_AFTER_MS: 3000,
+  PERF_THRESHOLD: 25,  // sous 25 analyses/s possibles → mode Performance automatique
+  perf: false, benchRate: null, model: 'full', numHands: 2,
+  lastHandAt: 0, rate: 0, lastMs: 0, _count: 0, _countT: 0,
   CONN: [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]],
   DWELL_MS: 1000,
   OPEN_HOLD_MS: 1000,
@@ -24,11 +48,13 @@ const HandControl = {
       const ok = await this.startWorker().catch((e) => { console.warn('Worker main :', e); return false; });
       if (!ok) this.hands = await this.createLandmarker(false);
     }
+    this.applyPerf();
     this.preview = $('#cam-canvas'); this.pctx = this.preview.getContext('2d');
     this.overlay = $('#hand-overlay'); this.octx = this.overlay.getContext('2d');
     this.resize(); window.addEventListener('resize', () => this.resize());
     this.enabled = true;
-    $('#hand-preview').classList.remove('hidden');
+    this._countT = performance.now(); this.lastHandAt = performance.now();
+    $('#hand-preview').classList.toggle('hidden', this.perf);
     $('#gesture-ind').classList.remove('hidden');
     HUD.indicator('cam', true);
     this.detectLoop();
@@ -60,25 +86,71 @@ const HandControl = {
     }, cpu);
   },
 
-  startWorker() {
+  // Quelques vraies images de la caméra pour chronométrer l'analyse sur CET appareil
+  async grabFrames(n, width) {
+    const v = this.video, out = [];
+    for (let i = 0; i < 40 && !v.videoWidth; i++) await new Promise((r) => setTimeout(r, 50));
+    for (let i = 0; i < n; i++) {
+      out.push(await createImageBitmap(v, { resizeWidth: width, resizeHeight: Math.round(width * v.videoHeight / v.videoWidth) || Math.round(width * 0.75), resizeQuality: 'low' }));
+      await new Promise((r) => setTimeout(r, 40));
+    }
+    return out;
+  },
+
+  setting() { return Store.get('perfMode', 'auto'); },   // auto | on | off
+
+  async startWorker() {
+    const forced = this.setting() === 'on';
+    const frames = await this.grabFrames(6, forced ? 256 : 640);
     return new Promise((resolve, reject) => {
       const w = new Worker('js/hand-worker.js');
-      const to = setTimeout(() => { w.terminate(); reject(new Error('délai dépassé')); }, 25000);
+      const to = setTimeout(() => { w.terminate(); reject(new Error('délai dépassé')); }, 40000);
       w.onerror = (e) => { clearTimeout(to); w.terminate(); reject(new Error(e.message || 'erreur worker')); };
       w.onmessage = (e) => {
         const m = e.data;
-        if (m.type === 'ready') { clearTimeout(to); this.worker = w; this.workerBusy = false; this.delegate = m.delegate; w.onmessage = (ev) => this.onWorker(ev.data); resolve(true); }
-        else if (m.type === 'error') { clearTimeout(to); w.terminate(); reject(new Error(m.message)); }
+        if (m.type === 'ready') {
+          clearTimeout(to);
+          this.worker = w; this.workerBusy = false; this.delegate = m.delegate;
+          this.model = forced ? 'lite' : 'full'; this.numHands = forced ? 1 : 2;
+          const best = Math.min(m.cpuMs || Infinity, m.gpuMs || Infinity);
+          // Débit possible : le détecteur ne peut pas aller plus vite que son temps d'analyse
+          this.benchRate = Math.min(30, 1000 / Math.max(best, 1));
+          this.bench = { cpuMs: m.cpuMs, gpuMs: m.gpuMs };
+          console.info(`Main : ${m.delegate} retenu (CPU ${m.cpuMs && m.cpuMs.toFixed(1)} ms, GPU ${m.gpuMs ? m.gpuMs.toFixed(1) + ' ms' : 'indisponible'}) → ${this.benchRate.toFixed(1)} analyses/s possibles`);
+          w.onmessage = (ev) => this.onWorker(ev.data);
+          resolve(true);
+        } else if (m.type === 'error') { clearTimeout(to); w.terminate(); reject(new Error(m.message)); }
       };
-      w.postMessage({ type: 'init', model: this.MODEL, delegate: MP.hasRealGPU() ? 'GPU' : 'CPU' });
+      w.postMessage({ type: 'init', model: forced ? this.MODEL_LITE : this.MODEL, numHands: forced ? 1 : 2, bitmaps: frames }, frames);
     });
   },
 
   onWorker(m) {
+    if (m.type === 'error') { console.warn('Worker main :', m.message); this.workerBusy = false; return; }
     if (m.type !== 'result') return;
     this.workerBusy = false;
     this.lastMs = m.ms;
     this.onResults({ multiHandLandmarks: m.landmarks, multiHandedness: m.handedness.map((label) => ({ label })) });
+  },
+
+  // Active ou non le mode Performance selon le réglage (auto / forcé / jamais) et la mesure
+  applyPerf() {
+    const set = this.setting();
+    const perf = set === 'on' || (set === 'auto' && this.benchRate !== null && this.benchRate < this.PERF_THRESHOLD);
+    this.perf = perf;
+    document.body.classList.toggle('perf', perf);
+    $('#hand-preview').classList.toggle('hidden', perf || !this.enabled);
+    const want = perf ? 'lite' : 'full';
+    if (this.worker && this.model !== want) {
+      this.model = want; this.numHands = perf ? 1 : 2;
+      this.worker.postMessage({ type: 'model', model: perf ? this.MODEL_LITE : this.MODEL, numHands: this.numHands });
+    }
+  },
+
+  setHands(n) {
+    if (!this.worker || this.numHands === n) return;
+    this.numHands = n;
+    this.worker.postMessage({ type: 'hands', n });
   },
 
   // Si le GPU s'avère lent (pilote bloqué, carte faible), on bascule une fois sur le processeur
@@ -92,21 +164,29 @@ const HandControl = {
   },
 
   detectLoop() {
-    let lastT = 0, lastVideoTime = -1;
+    // Planificateur : vise la cadence exacte (un simple « intervalle écoulé ? » tombe toujours sur
+    // la 4e image d'écran pour 55 ms, soit 15/s au lieu de 18/s)
+    let lastT = 0, nextT = 0, lastVideoTime = -1;
     const step = (now) => {
       if (!this.enabled) return;
-      if (this.video.readyState >= 2 && now - lastT >= this.DETECT_MS && this.video.currentTime !== lastVideoTime) {
+      // Aucune main depuis 3 s → simple balayage 2×/s ; onglet caché → rien du tout
+      this.idle = now - this.lastHandAt > this.IDLE_AFTER_MS;
+      const interval = this.idle ? this.SCAN_MS : this.perf ? this.PERF_DETECT_MS : this.DETECT_MS;
+      if (!document.hidden && this.video.readyState >= 2 && now >= nextT - 6 && this.video.currentTime !== lastVideoTime) {
+        nextT = Math.max(nextT + interval, now - interval / 2); if (nextT < now) nextT = now + interval / 2;
         lastT = now; lastVideoTime = this.video.currentTime;
         if (this.worker) {
           if (!this.workerBusy) {
             this.workerBusy = true;
-            createImageBitmap(this.video, { resizeWidth: 640, resizeHeight: Math.round(640 * this.video.videoHeight / this.video.videoWidth) || 360, resizeQuality: 'low' }).then((bitmap) => this.worker.postMessage({ type: 'frame', bitmap, ts: now }, [bitmap]))
+            const w = this.perf ? 256 : 640;   // mode Performance : petites images
+            createImageBitmap(this.video, { resizeWidth: w, resizeHeight: Math.round(w * this.video.videoHeight / this.video.videoWidth) || Math.round(w * 0.5625), resizeQuality: 'low' }).then((bitmap) => this.worker.postMessage({ type: 'frame', bitmap, ts: now }, [bitmap]))
               .catch(() => { this.workerBusy = false; });
           }
         } else try {
           const t0 = performance.now();
           const r = this.hands.detectForVideo(this.video, now);
-          this.checkSpeed(performance.now() - t0);
+          this.lastMs = performance.now() - t0;
+          this.checkSpeed(this.lastMs);
           this.onResults({ multiHandLandmarks: r.landmarks, multiHandedness: (r.handedness || []).map((h) => ({ label: h[0] && h[0].categoryName })) });
         } catch (e) { console.warn(e); }
       }
@@ -155,14 +235,20 @@ const HandControl = {
     const W = this.preview.width, H = this.preview.height, c = this.pctx;
     c.clearRect(0, 0, W, H);
     const now = performance.now();
+    // Analyses par seconde (affichées dans le chrono de debug)
+    this._count++;
+    if (now - this._countT >= 1000) { this.rate = this._count * 1000 / (now - this._countT); this._count = 0; this._countT = now; }
+    if (r.multiHandLandmarks && r.multiHandLandmarks.length) this.lastHandAt = now;
     (r.multiHandLandmarks || []).forEach((lm, i) => {
       const label = (r.multiHandedness && r.multiHandedness[i] && r.multiHandedness[i].label) || 'H' + i;
       const id = this.states[label] && this.states[label].lastSeen === now ? label + i : label;
       const st = this.states[id] || (this.states[id] = this.newState(id));
       st.lm = lm; st.lastSeen = now;
-      // Aperçu miniature
-      c.strokeStyle = 'rgba(63,224,255,.9)'; c.lineWidth = 1.5;
-      this.CONN.forEach(([a, b]) => { c.beginPath(); c.moveTo(lm[a].x * W, lm[a].y * H); c.lineTo(lm[b].x * W, lm[b].y * H); c.stroke(); });
+      // Aperçu miniature (pas en mode Performance)
+      if (!this.perf) {
+        c.strokeStyle = 'rgba(63,224,255,.9)'; c.lineWidth = 1.5;
+        this.CONN.forEach(([a, b]) => { c.beginPath(); c.moveTo(lm[a].x * W, lm[a].y * H); c.lineTo(lm[b].x * W, lm[b].y * H); c.stroke(); });
+      }
       this.analyse(st, now);
     });
   },
@@ -182,7 +268,12 @@ const HandControl = {
   analyse(st, now) {
     const lm = st.lm;
     const g = this.classify(lm);
-    st.target = this.toScreen(lm[8]);
+    const raw = this.toScreen(lm[8]);
+    if (!st.fx) { st.fx = new OneEuro(); st.fy = new OneEuro(); }
+    st.target = { x: st.fx.filter(raw.x, now), y: st.fy.filter(raw.y, now) };
+    st.vel = { x: st.fx.dx, y: st.fy.dx };     // px/s, filtrée
+    st.tDet = now;
+    st.raw = raw;
     if (!st.cursor) st.cursor = { ...st.target };
 
     // Pincement avec hystérésis (jamais quand le poing est fermé)
@@ -313,14 +404,25 @@ const HandControl = {
         if (now - st.lastSeen > 450) { this.dropHand(st); delete this.states[id]; continue; }
         const sleeping = View.current === 'sleep' || View.current === 'setup';
 
-        // Lissage adaptatif du curseur : doux à l'arrêt, réactif en mouvement
-        const dx = st.target.x - st.cursor.x, dy = st.target.y - st.cursor.y;
-        const a = clamp(0.16 + Math.hypot(dx, dy) / 500, 0.16, 0.6);
-        st.cursor.x += dx * a; st.cursor.y += dy * a;
+        // Curseur à 60 i/s : position filtrée (One Euro) + légère prédiction du mouvement depuis la
+        // dernière détection, puis petit fondu pour éviter tout à-coup entre deux détections.
+        const detInterval = this.perf ? this.PERF_DETECT_MS : this.DETECT_MS;
+        const horizon = Math.min((now - st.tDet) / 1000, (detInterval * 1.5) / 1000, 0.09);
+        const px = st.target.x + st.vel.x * horizon * this.PREDICT, py = st.target.y + st.vel.y * horizon * this.PREDICT;
+        st.cursor.x += (px - st.cursor.x) * 0.55; st.cursor.y += (py - st.cursor.y) * 0.55;
         st.el.style.transform = `translate(${st.cursor.x}px, ${st.cursor.y}px)`;
         st.el.style.display = sleeping ? 'none' : '';
         st.el.classList.toggle('lost', now - st.lastSeen > 200);
 
+        // Mode Performance : pas de squelette, seul le réticule (et l'anneau « main ouverte »)
+        if (this.perf) {
+          if (st.openProgress > 0 && st.openProgress < 1) {
+            const pc = this.toScreen(st.lm[9]);
+            c.strokeStyle = '#ffc845'; c.lineWidth = 3;
+            c.beginPath(); c.arc(pc.x, pc.y, 46, -Math.PI / 2, -Math.PI / 2 + st.openProgress * Math.PI * 2); c.stroke();
+          }
+          if (sleeping) continue;
+        } else {
         // Squelette lissé en trait fin
         const targets = st.lm.map((p) => this.toScreen(p));
         if (!st.pts) st.pts = targets.map((p) => ({ ...p }));
@@ -340,6 +442,7 @@ const HandControl = {
         }
         c.globalAlpha = 1;
         if (sleeping) continue;
+        }
 
         // Panneau tenu
         if (st.grabbed && !Object.values(this.states).some((o) => o.scaling === st.grabbed)) {
@@ -383,6 +486,8 @@ const HandControl = {
         if (gp) gp.style.width = mainGesture && mainGesture.openProgress ? (mainGesture.openProgress * 100) + '%' : (mainGesture && mainGesture.dwellEl ? (parseFloat(mainGesture.dwellEl.style.getPropertyValue('--p')) || 0) * 100 + '%' : '0');
       } else gi.dataset.t = '';
 
+      // Mode Performance : 1 seule main détectée, 2 seulement quand un panneau est tenu (pour l'agrandir)
+      if (this.perf) this.setHands(Object.values(this.states).some((o) => o.grabbed) ? 2 : 1);
       Radial.tick(now, Object.keys(this.states).length > 0);
       requestAnimationFrame(step);
     };
