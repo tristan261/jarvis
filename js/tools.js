@@ -342,6 +342,7 @@ async function runActions(actions) {
         case 'veille': Jarvis.sleepAfterSpeech = true; break;
         // ----- nouvelles fonctions -----
         case 'vision': followUps.push(await Vision.describe(tx || 'Que voyez-vous ?')); break;
+        case 'ecran': followUps.push(await Vision.screen(tx || 'Que voyez-vous sur mon écran ?')); break;
         case 'wikipedia': {
           const d = await Wiki.lookup(tx);
           Wiki.show(d); followUps.push(Wiki.spoken(d));

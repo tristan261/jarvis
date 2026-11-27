@@ -93,3 +93,7 @@ Dossier `extension/` (Manifest V3) ; ZIP prêt à installer : `jarvis-extension.
 - Communication : un petit script de l'extension (« pont ») est injecté dans la page Jarvis ; la page lui envoie ses commandes par messages. Jarvis détecte tout seul si l'extension est installée (témoin **EXT**) et propose de l'installer sinon.
 - Commandes : lister / aller sur / fermer / ranger les onglets, fermer les doublons, chercher dans les onglets, ouvrir dans un nouvel onglet ou une nouvelle fenêtre (jamais bloqué par l'anti pop-up), pause / lecture de la vidéo (même muette, dans n'importe quel onglet), capture de l'onglet. Panneau « Onglets » (dock et menu radial).
 - Après une modification du dossier `extension/`, régénérer `jarvis-extension.zip`.
+
+## Vision et écran (Lot 3)
+- « Qu'est-ce que je tiens ? » : photo webcam → `qwen/qwen3.8-27b` (Groq, gratuit) puis Gemini `3.5-flash-lite` en secours ; une réponse vide fait passer au modèle suivant ; erreur exacte affichée sinon.
+- « Regarde mon écran » / « Aide-moi avec cet exercice » / « Explique cette erreur » : avec l'extension, capture directe de la page consultée (aucun clic) ; sans extension, bouton « Partager mon écran » (Chrome exige un clic), une seule image puis arrêt du partage. Consigne adaptée : exercice (démarche + réponse), erreur (cause + solution), page (résumé).

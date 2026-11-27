@@ -139,7 +139,7 @@ const Status = {
 const Help = {
   SECTIONS: [
     ['Réveil & affichage', ['Double clap ou « Jarvis » : démarrage', '« Jarvis, active » : mode réalité augmentée (webcam)', '« Jarvis, désactive » : retour en veille', '« Thème rouge » / « thème bleu »']],
-    ['Vision & présence', ['« Qu’est-ce que je tiens ? » / « Qu’est-ce que tu vois ? »', 'Retour après 5 min d’absence : « Bon retour, Monsieur »']],
+    ['Vision & présence', ['« Qu’est-ce que je tiens ? » / « Qu’est-ce que tu vois ? »', '« Regarde mon écran » / « Aide-moi avec cet exercice » / « Explique cette erreur »', 'Retour après 5 min d’absence : « Bon retour, Monsieur »']],
     ['Tâches', ['« Lance une tâche : réviser, 20 minutes »', '« Ajoute acheter du pain à ma liste »', '« C’est fait acheter du pain »', '« Lis ma liste »']],
     ['Temps', ['« Minuteur de 10 minutes pour les pâtes »', '« Rappelle-moi d’appeler maman à 18 h »', '« Quelle heure est-il ? »']],
     ['Notes & mémoire', ['« Note que… »', '« Supprime la note 2 »', '« Retiens que j’aime le jazz »']],

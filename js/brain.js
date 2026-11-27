@@ -220,7 +220,7 @@ const switchable = (e) => e && e.name !== 'AbortError';   // toute autre erreur 
 const Brain = {
   ACTIONS: ['ouvrir_site', 'recherche', 'minuteur', 'annuler_minuteurs', 'rappel', 'supprimer_rappels', 'note', 'supprimer_note', 'meteo', 'memoriser', 'oublier', 'veille',
     'vision', 'wikipedia', 'radio', 'musique', 'protocole', 'theme', 'tache_ajout', 'tache_fait', 'lire_taches', 'tache_en_cours', 'ouvrir_panneau', 'fermer_panneau', 'mode_ar', 'quitter_ar', 'desactiver', 'aide', 'ecouter', 'recherche_web',
-    'onglets_liste', 'onglet_aller', 'onglet_fermer', 'onglets_ranger', 'onglets_chercher', 'fenetre_ouvrir', 'video', 'capture_onglet'],
+    'onglets_liste', 'onglet_aller', 'onglet_fermer', 'onglets_ranger', 'onglets_chercher', 'fenetre_ouvrir', 'video', 'capture_onglet', 'ecran'],
   lastModel: '', lastProvider: '', notice: '', lastNoticeAt: 0,
   skip: new Set(),        // modèles refusés pendant cette session (non autorisés, image refusée…)
   get URL() { return Providers.groq.url; },            // compatibilité (tests)
@@ -251,7 +251,7 @@ const Brain = {
   },
 
   // ---------- Consigne système COURTE et adaptée à la question (économise le quota) ----------
-  needsTools(q) { return /(onglet|vid[ée]o|capture|fen[eê]tre|mets|met |lance|ouvre|ferme|rappel|minuteur|chrono|note|ajoute|supprime|efface|joue|radio|musique|son\b|volume|protocole|th[eè]me|active|d[ée]sactive|t[aâ]che|cherche|m[ée]t[ée]o|regarde|vois|tiens|wikip|retiens|oublie|panneau|mode|veille|aide|pause|stop)/i.test(q); },
+  needsTools(q) { return /([ée]cran|exercice|onglet|vid[ée]o|capture|fen[eê]tre|mets|met |lance|ouvre|ferme|rappel|minuteur|chrono|note|ajoute|supprime|efface|joue|radio|musique|son\b|volume|protocole|th[eè]me|active|d[ée]sactive|t[aâ]che|cherche|m[ée]t[ée]o|regarde|vois|tiens|wikip|retiens|oublie|panneau|mode|veille|aide|pause|stop)/i.test(q); },
   relevantFacts(q) {
     const facts = Memory.facts();
     const always = facts.filter((f) => /appelle|prénom|prenom|nom est|vouvoie|tutoie/i.test(f)).slice(0, 2);
@@ -271,7 +271,7 @@ const Brain = {
       `Nous sommes le ${now.toLocaleString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' })}. Ville : ${Store.get('city', 'inconnue')}.`,
       'Actualité ou fait récent incertain : dites « Je consulte mes sources, Monsieur. » puis la ligne §§[{"type":"recherche_web","texte":"<question>"}]. Info durable sur Monsieur : ajoutez §§[{"type":"memoriser","texte":"<fait>"}].'
     ];
-    if (this.needsTools(q)) lines.push('Pour agir, terminez par une ligne « §§ » + tableau JSON [{"type":…,"texte":…,"secondes":…,"url":…}]. Types : ouvrir_site(url), recherche(texte), minuteur(secondes,texte), rappel(secondes depuis maintenant,texte), note(texte), meteo(texte=ville), radio(texte=style), musique(stop/pause/plus/moins), protocole(nom|fin), theme(armure|arc), tache_ajout, tache_fait, lire_taches, tache_en_cours(texte,secondes), vision(texte), wikipedia(texte), mode_ar, desactiver, veille, aide, onglet_aller(texte), onglet_fermer(texte), onglets_liste, video(pause|play), capture_onglet.');
+    if (this.needsTools(q)) lines.push('Pour agir, terminez par une ligne « §§ » + tableau JSON [{"type":…,"texte":…,"secondes":…,"url":…}]. Types : ouvrir_site(url), recherche(texte), minuteur(secondes,texte), rappel(secondes depuis maintenant,texte), note(texte), meteo(texte=ville), radio(texte=style), musique(stop/pause/plus/moins), protocole(nom|fin), theme(armure|arc), tache_ajout, tache_fait, lire_taches, tache_en_cours(texte,secondes), vision(texte), wikipedia(texte), mode_ar, desactiver, veille, aide, onglet_aller(texte), onglet_fermer(texte), onglets_liste, video(pause|play), capture_onglet, ecran(texte = sa demande sur ce qui est affiché à l’écran).');
     // Contexte : seulement ce qui concerne la question
     if (/m[ée]t[ée]o|temps qu|pluie|pleuv|froid|chaud|degr|parapluie|soleil|neige|vent|dehors|sortir|habill|manteau/i.test(q)) lines.push(Weather.contextText());
     if (/note/i.test(q)) lines.push('Notes : ' + Notes.contextText());

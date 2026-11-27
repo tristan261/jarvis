@@ -55,6 +55,10 @@ const Intents = {
     if (/qu'est[- ]ce que tu sais faire|que sais[- ]tu faire|tu sais faire quoi|quelles sont tes (commandes|fonctions)|liste des commandes|^aide$|^help$/.test(t))
       return { reponse: Help.spoken, actions: [A('aide')] };
 
+    // ----- Écran -----
+    if (/regarde (mon|l'|cet|cette|le) ?[ée]cran|qu'est[- ]ce qu'il y a (sur|à) (mon |l')?[ée]cran|analyse (mon |l'|cet )?[ée]cran|explique[- ]moi (mon |cet |l')?[ée]cran|lis (mon |l')?[ée]cran|regarde (cette|la|ma) page|lis (cette|la) page|regarde (cet|cette|mon|l') ?(exercice|erreur|message d'erreur)|aide[- ]moi (avec|sur) (cet|cette|mon) (exercice|erreur|[ée]cran)|que (vois|lis)[- ]tu (sur|à) (mon )?[ée]cran/.test(t))
+      return { reponse: '', actions: [A('ecran', raw)] };
+
     // ----- Vision -----
     if (/qu'est[- ]ce que (je tiens|tu vois|j'ai (dans|en) (la|les) mains?|je porte)|que (vois|tiens)[- ]tu|tu vois quoi|je tiens quoi|regarde (ça|ca|ceci|ce que je)|décris ce que tu vois|decris ce que tu vois|qu'est[- ]ce que c'est que (ça|ca|cet objet|ce truc)$|c'est quoi (ça|ca|cet objet|ce truc)$/.test(t))
       return { reponse: '', actions: [A('vision', raw)] };
