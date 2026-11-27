@@ -338,7 +338,7 @@ body[data-view="ar"] .panel .panel-body { text-shadow: 0 0 6px rgba(0,0,0,.9); }
 .reticle .ry { position: absolute; top: -28px; left: -0.5px; height: 56px; width: 1px; background: linear-gradient(var(--cyan), transparent 35%, transparent 65%, var(--cyan)); opacity: .8; }
 .reticle.pinch .rt { left: -12px; top: -12px; width: 24px; height: 24px; border-color: var(--gold); box-shadow: 0 0 14px var(--gold); }
 .reticle.lost { opacity: .25; }
-#gesture-ind { position: fixed; right: 18px; bottom: 166px; z-index: 46; font-family: 'Orbitron'; font-size: 11px; letter-spacing: 2px;
+#gesture-ind { pointer-events: none; position: fixed; right: 18px; bottom: 166px; z-index: 46; font-family: 'Orbitron'; font-size: 11px; letter-spacing: 2px;
   color: var(--cyan); padding: 5px 10px; border: 1px solid var(--cyan-dim); background: rgba(0, 10, 20, .65); min-width: 180px; text-align: center; }
 #gesture-ind .gp { height: 2px; margin-top: 4px; background: var(--gold); box-shadow: 0 0 6px var(--gold); width: 0; }
 body[data-view="ar"] #gesture-ind { bottom: 100px; }
@@ -347,7 +347,7 @@ body[data-view="ar"] #gesture-ind { bottom: 100px; }
 #cmd-form { position: fixed; bottom: 96px; left: 50%; transform: translateX(-50%); display: flex; gap: 6px; width: min(460px, 80vw); z-index: 4; opacity: .35; transition: opacity .2s, bottom .5s; }
 #cmd-form:hover, #cmd-form:focus-within { opacity: 1; }
 #cmd-input { flex: 1; }
-#hand-preview { position: fixed; right: 18px; bottom: 18px; width: 176px; height: 132px; z-index: 6; border: 1px solid var(--cyan-dim); overflow: hidden; opacity: .8; }
+#hand-preview { position: fixed; right: 18px; bottom: 18px; width: 176px; height: 132px; z-index: 6; border: 1px solid var(--cyan-dim); overflow: hidden; opacity: .8; pointer-events: none; }
 #hand-preview video, #hand-preview canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
 #hand-preview video { opacity: .4; filter: grayscale(1) contrast(1.2); }
 

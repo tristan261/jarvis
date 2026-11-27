@@ -25,7 +25,21 @@ const HandControl = {
   MODEL_LITE: new URL('models/hand_landmarker_lite.task', location.href).href,   // mode Performance (2,5× plus léger)
   DETECT_MS: 33,       // mode normal : ~30 analyses/s
   PERF_DETECT_MS: 55,  // mode Performance : ~18 analyses/s (le curseur reste à 60 i/s grâce à la prédiction)
-  PREDICT: 0.8,        // part de la vitesse utilisée pour anticiper (0 = aucune prédiction)
+  // Vitesse du curseur (réglable dans ⚙, de 1 = très précis à 5 = très rapide)
+  //   gain : amplification du mouvement · minCutoff/beta : filtre One Euro · predict : anticipation
+  SENS: {
+    1: { gain: 0.95, minCutoff: 0.45, beta: 0.003, predict: 0.0 },
+    2: { gain: 1.10, minCutoff: 0.70, beta: 0.006, predict: 0.15 },
+    3: { gain: 1.25, minCutoff: 1.00, beta: 0.010, predict: 0.35 },
+    4: { gain: 1.40, minCutoff: 1.20, beta: 0.015, predict: 0.55 },
+    5: { gain: 1.60, minCutoff: 1.50, beta: 0.020, predict: 0.80 }
+  },
+  sens() { return this.SENS[Store.get('handSens', 2)] || this.SENS[2]; },
+  get PREDICT() { return this._predict != null ? this._predict : this.sens().predict; },
+  set PREDICT(v) { this._predict = v; },
+  CURSOR: 'pinch',     // 'pinch' : milieu pouce-index (ne bouge pas quand on pince) · 'tip' : bout de l'index
+  MAGNET: true,
+  PRE_PINCH_MS: 140,   // on vise là où était le curseur 140 ms avant le pincement        // les boutons « attirent » le curseur et se sélectionnent à 30 px près
   SCAN_MS: 500,        // aucune main depuis 3 s : simple balayage 2 fois par seconde
   IDLE_AFTER_MS: 3000,
   PERF_THRESHOLD: 25,  // sous 25 analyses/s possibles → mode Performance automatique
@@ -33,7 +47,7 @@ const HandControl = {
   lastHandAt: 0, rate: 0, lastMs: 0, _count: 0, _countT: 0,
   CONN: [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]],
   DWELL_MS: 1000,
-  OPEN_HOLD_MS: 1000,
+  OPEN_HOLD_MS: 1200,
   enabled: false,
   hands: null,
   sending: false,
@@ -54,7 +68,7 @@ const HandControl = {
     this.resize(); window.addEventListener('resize', () => this.resize());
     this.enabled = true;
     this._countT = performance.now(); this.lastHandAt = performance.now();
-    $('#hand-preview').classList.toggle('hidden', this.perf);
+    $('#hand-preview').classList.remove('hidden');
     $('#gesture-ind').classList.remove('hidden');
     HUD.indicator('cam', true);
     this.detectLoop();
@@ -139,7 +153,7 @@ const HandControl = {
     const perf = set === 'on' || (set === 'auto' && this.benchRate !== null && this.benchRate < this.PERF_THRESHOLD);
     this.perf = perf;
     document.body.classList.toggle('perf', perf);
-    $('#hand-preview').classList.toggle('hidden', perf || !this.enabled);
+    $('#hand-preview').classList.toggle('hidden', !this.enabled);
     const want = perf ? 'lite' : 'full';
     if (this.worker && this.model !== want) {
       this.model = want; this.numHands = perf ? 1 : 2;
@@ -205,9 +219,29 @@ const HandControl = {
       const k = Math.max(W / vw, H / vh);
       return { x: (W - vw * k) / 2 + mx * vw * k, y: (H - vh * k) / 2 + p.y * vh * k };
     }
-    const M = 0.13;
-    return { x: clamp((mx - M) / (1 - 2 * M), -0.05, 1.05) * W, y: clamp((p.y - M) / (1 - 2 * M), -0.05, 1.05) * H };
+    const g = this.sens().gain;
+    return { x: clamp(0.5 + (mx - 0.5) * g, -0.03, 1.03) * W, y: clamp(0.5 + (p.y - 0.5) * g, -0.03, 1.03) * H };
   },
+
+  // Inverse : point de l'écran → coordonnées caméra (utile pour les tests)
+  toCam(sx, sy) {
+    const W = innerWidth, H = innerHeight;
+    if (View.current === 'ar' && this.video && this.video.videoWidth) {
+      const vw = this.video.videoWidth, vh = this.video.videoHeight, k = Math.max(W / vw, H / vh);
+      return { x: 1 - (sx - (W - vw * k) / 2) / (vw * k), y: (sy - (H - vh * k) / 2) / (vh * k) };
+    }
+    const g = this.sens().gain;
+    return { x: 1 - (0.5 + (sx / W - 0.5) / g), y: 0.5 + (sy / H - 0.5) / g };
+  },
+
+  // Point qui pilote le curseur. Le milieu pouce-index reste immobile quand on pince :
+  // le curseur ne glisse plus au moment d'attraper (avec le bout de l'index, il descendait vers le pouce).
+  cursorPoint(lm) {
+    if (this.CURSOR === 'tip') return lm[8];
+    return { x: (lm[4].x + lm[8].x) / 2, y: (lm[4].y + lm[8].y) / 2 };
+  },
+
+  resetFilters() { Object.values(this.states).forEach((st) => { st.fx = st.fy = null; }); },
 
   newState(id) {
     const el = document.createElement('div');
@@ -244,8 +278,8 @@ const HandControl = {
       const id = this.states[label] && this.states[label].lastSeen === now ? label + i : label;
       const st = this.states[id] || (this.states[id] = this.newState(id));
       st.lm = lm; st.lastSeen = now;
-      // Aperçu miniature (pas en mode Performance)
-      if (!this.perf) {
+      // Aperçu miniature
+      {
         c.strokeStyle = 'rgba(63,224,255,.9)'; c.lineWidth = 1.5;
         this.CONN.forEach(([a, b]) => { c.beginPath(); c.moveTo(lm[a].x * W, lm[a].y * H); c.lineTo(lm[b].x * W, lm[b].y * H); c.stroke(); });
       }
@@ -268,8 +302,8 @@ const HandControl = {
   analyse(st, now) {
     const lm = st.lm;
     const g = this.classify(lm);
-    const raw = this.toScreen(lm[8]);
-    if (!st.fx) { st.fx = new OneEuro(); st.fy = new OneEuro(); }
+    const raw = this.toScreen(this.cursorPoint(lm));
+    if (!st.fx) { const k = this.sens(); st.fx = new OneEuro(k.minCutoff, k.beta); st.fy = new OneEuro(k.minCutoff, k.beta); }
     st.target = { x: st.fx.filter(raw.x, now), y: st.fy.filter(raw.y, now) };
     st.vel = { x: st.fx.dx, y: st.fy.dx };     // px/s, filtrée
     st.tDet = now;
@@ -277,9 +311,11 @@ const HandControl = {
     if (!st.cursor) st.cursor = { ...st.target };
 
     // Pincement avec hystérésis (jamais quand le poing est fermé)
-    const want = st.pinching ? g.pinchRatio < 0.45 : (g.pinchRatio < 0.27 && !g.fist);
+    // Pincement : déclenché un peu plus tôt (0,33), et relâché seulement quand les doigts sont
+    // vraiment écartés (0,55) sur 3 analyses de suite → on ne lâche plus le panneau par accident.
+    const want = st.pinching ? g.pinchRatio < 0.55 : (g.pinchRatio < 0.33 && !g.fist);
     if (want !== st.pinching) {
-      if (++st.pinchFrames >= 2) { st.pinchFrames = 0; want ? this.pinchStart(st) : this.pinchEnd(st); }
+      if (++st.pinchFrames >= (want ? 2 : 3)) { st.pinchFrames = 0; want ? this.pinchStart(st) : this.pinchEnd(st); }
     } else st.pinchFrames = 0;
 
     const wrist = this.toScreen(lm[0]);
@@ -294,10 +330,10 @@ const HandControl = {
     // Balayage gauche / droite (main non pincée, rapide, horizontal)
     st.trail.push({ x: wrist.x, y: wrist.y, t: now });
     while (st.trail.length && now - st.trail[0].t > 320) st.trail.shift();
-    if (!st.pinching && !g.fist && st.trail.length > 3 && now - st.lastSwipe > 900 && !Radial.isOpen) {
+    if (g.open && !st.pinching && st.trail.length > 3 && now - st.lastSwipe > 900 && !Radial.isOpen) {   // main ouverte uniquement
       const a = st.trail[0], b = st.trail[st.trail.length - 1];
       const dx = b.x - a.x, dy = b.y - a.y;
-      if (Math.abs(dx) > innerWidth * 0.28 && Math.abs(dy) < Math.abs(dx) * 0.5) {
+      if (Math.abs(dx) > innerWidth * 0.32 && Math.abs(dy) < Math.abs(dx) * 0.5) {
         st.lastSwipe = now; st.trail = []; st.openSince = 0;
         this.showGesture(dx < 0 ? '👈 BALAYAGE GAUCHE' : '👉 BALAYAGE DROITE');
         if (View.current !== 'sleep') Panels.cycle(dx < 0 ? 1 : -1);
@@ -333,11 +369,39 @@ const HandControl = {
 
   elementAt(x, y) { return document.elementFromPoint(x, y); },
 
+  // Cible sous le curseur, avec une marge de tolérance de 30 px autour des boutons
+  CLICKABLE: '.radial-item, .dock-btn, .panel button, .panel a, .panel label, .panel input[type=checkbox]',
+  pickTarget(x, y) {
+    const el = this.elementAt(x, y);
+    const direct = el && el.closest(this.CLICKABLE);
+    if (direct) return direct;
+    if (this.MAGNET) {
+      let best = null, bd = 30;
+      document.querySelectorAll('#radial .radial-item, #dock .dock-btn').forEach((b) => {
+        const r = b.getBoundingClientRect(); if (!r.width) return;
+        const d = Math.hypot(x - (r.left + r.width / 2), y - (r.top + r.height / 2)) - r.width / 2;
+        if (d < bd) { bd = d; best = b; }
+      });
+      if (best) return best;
+    }
+    return el && el.closest('.panel');
+  },
+
+  // Position du curseur il y a « ms » millisecondes (avant que les doigts ne se referment)
+  pastCursor(st, ms) {
+    const t = performance.now() - ms;
+    const h = st.hist || [];
+    for (let i = h.length - 1; i >= 0; i--) if (h[i].t <= t) return h[i];
+    return h[0] || st.cursor;
+  },
+
   pinchStart(st) {
     st.pinching = true;
     st.el.classList.add('pinch');
-    const { x, y } = st.cursor;
+    // On vise là où était le curseur juste avant de pincer
+    const { x, y } = this.pastCursor(st, this.PRE_PINCH_MS);
     const el = this.elementAt(x, y);
+    const picked = this.pickTarget(x, y);
     // Deuxième main pincée pendant qu'un panneau est tenu → agrandissement
     const holder = Object.values(this.states).find((o) => o !== st && o.grabbed);
     if (holder) {
@@ -346,6 +410,8 @@ const HandControl = {
       this.showGesture('🤏🤏 AGRANDIR');
       return;
     }
+    if (!el && !picked) return;
+    if (picked && picked.matches('.dock-btn, .radial-item')) { picked.click(); Sound.blip(1100); this.showGesture('🤏 CLIC'); return; }
     if (!el) return;
     const radialItem = el.closest('.radial-item');
     if (radialItem) { radialItem.click(); return; }
@@ -401,7 +467,8 @@ const HandControl = {
 
       for (const id of Object.keys(this.states)) {
         const st = this.states[id];
-        if (now - st.lastSeen > 450) { this.dropHand(st); delete this.states[id]; continue; }
+        // Main perdue un instant : on garde le panneau tenu jusqu'à 0,8 s
+        if (now - st.lastSeen > (st.grabbed || st.scaling ? 800 : 450)) { this.dropHand(st); delete this.states[id]; continue; }
         const sleeping = View.current === 'sleep' || View.current === 'setup';
 
         // Curseur à 60 i/s : position filtrée (One Euro) + légère prédiction du mouvement depuis la
@@ -409,31 +476,34 @@ const HandControl = {
         const detInterval = this.perf ? this.PERF_DETECT_MS : this.DETECT_MS;
         const horizon = Math.min((now - st.tDet) / 1000, (detInterval * 1.5) / 1000, 0.09);
         const px = st.target.x + st.vel.x * horizon * this.PREDICT, py = st.target.y + st.vel.y * horizon * this.PREDICT;
-        st.cursor.x += (px - st.cursor.x) * 0.55; st.cursor.y += (py - st.cursor.y) * 0.55;
-        st.el.style.transform = `translate(${st.cursor.x}px, ${st.cursor.y}px)`;
+        // Au-dessus d'un bouton, le curseur ralentit (plus facile de rester dessus)
+        const small = st.hoverEl && !st.pinching && st.hoverEl.matches(this.CLICKABLE);
+        const follow = small ? 0.3 : 0.55;
+        st.cursor.x += (px - st.cursor.x) * follow; st.cursor.y += (py - st.cursor.y) * follow;
+        // Aimant : le réticule est attiré vers le centre du bouton survolé du dock / du menu
+        let shown = st.cursor;
+        if (this.MAGNET && small && st.hoverEl.matches('.dock-btn, .radial-item')) {
+          const r = st.hoverEl.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+          shown = { x: st.cursor.x + (cx - st.cursor.x) * 0.45, y: st.cursor.y + (cy - st.cursor.y) * 0.45 };
+        }
+        (st.hist = st.hist || []).push({ x: st.cursor.x, y: st.cursor.y, t: now });
+        while (st.hist.length > 2 && now - st.hist[0].t > 400) st.hist.shift();
+        st.el.style.transform = `translate(${shown.x}px, ${shown.y}px)`;
         st.el.style.display = sleeping ? 'none' : '';
         st.el.classList.toggle('lost', now - st.lastSeen > 200);
 
-        // Mode Performance : pas de squelette, seul le réticule (et l'anneau « main ouverte »)
-        if (this.perf) {
-          if (st.openProgress > 0 && st.openProgress < 1) {
-            const pc = this.toScreen(st.lm[9]);
-            c.strokeStyle = '#ffc845'; c.lineWidth = 3;
-            c.beginPath(); c.arc(pc.x, pc.y, 46, -Math.PI / 2, -Math.PI / 2 + st.openProgress * Math.PI * 2); c.stroke();
-          }
-          if (sleeping) continue;
-        } else {
-        // Squelette lissé en trait fin
+        {
+        // Squelette lissé en trait fin (mode Performance : sans halo ni points, moins coûteux)
         const targets = st.lm.map((p) => this.toScreen(p));
         if (!st.pts) st.pts = targets.map((p) => ({ ...p }));
         st.pts.forEach((p, i) => { p.x += (targets[i].x - p.x) * 0.5; p.y += (targets[i].y - p.y) * 0.5; });
         c.globalAlpha = sleeping ? 0.25 : 0.85;
         c.beginPath();
         this.CONN.forEach(([i, j]) => { c.moveTo(st.pts[i].x, st.pts[i].y); c.lineTo(st.pts[j].x, st.pts[j].y); });
-        c.strokeStyle = color; c.globalAlpha = (sleeping ? 0.25 : 0.85) * 0.3; c.lineWidth = 5; c.stroke();   // halo
+        c.strokeStyle = color;
+        if (!this.perf) { c.globalAlpha = (sleeping ? 0.25 : 0.85) * 0.3; c.lineWidth = 5; c.stroke(); }   // halo
         c.globalAlpha = sleeping ? 0.25 : 0.9; c.lineWidth = 1.2; c.stroke();                                 // trait fin
-        c.fillStyle = '#fff';
-        st.pts.forEach((p) => { c.beginPath(); c.arc(p.x, p.y, 2.2, 0, 6.3); c.fill(); });
+        if (!this.perf) { c.fillStyle = '#fff'; st.pts.forEach((p) => { c.beginPath(); c.arc(p.x, p.y, 2.2, 0, 6.3); c.fill(); }); }
         // Anneau de progression « main ouverte »
         if (st.openProgress > 0 && st.openProgress < 1) {
           const pc = st.pts[9];
@@ -457,8 +527,7 @@ const HandControl = {
 
         // Survol + pointage 1 s (dock et menu radial)
         if (!st.pinching) {
-          const el = this.elementAt(st.cursor.x, st.cursor.y);
-          const hov = el && (el.closest('.radial-item, .dock-btn, .panel button') || el.closest('.panel'));
+          const hov = this.pickTarget(st.cursor.x, st.cursor.y);
           if (hov !== st.hoverEl) {
             if (st.hoverEl) st.hoverEl.classList.remove('hand-hover', 'hover');
             if (hov) hov.classList.add(hov.classList.contains('panel') ? 'hover' : 'hand-hover');

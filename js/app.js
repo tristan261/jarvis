@@ -284,6 +284,7 @@ const Settings = {
     $('#set-thr').oninput = (e) => { Clap.setThreshold(+e.target.value); this.showThr(); };
     $('#set-rate').oninput = (e) => { $('#set-rate-val').textContent = (+e.target.value).toFixed(2); };
     $('#set-theme').onchange = (e) => Themes.apply(e.target.value);
+    $('#set-sens').oninput = () => { this.showSens(); Store.set('handSens', +$('#set-sens').value); HandControl.resetFilters(); };
     $('#set-test-voice').onclick = () => {
       Voice.voice = Voice.voices.find((v) => v.name === $('#set-voice').value) || Voice.voice;
       Voice.rate = +$('#set-rate').value;
@@ -299,6 +300,10 @@ const Settings = {
       requestAnimationFrame(meter);
     };
     requestAnimationFrame(meter);
+  },
+  showSens() {
+    const v = +$('#set-sens').value;
+    $('#set-sens-val').textContent = ['', 'très précis', 'précis (recommandé)', 'normal', 'rapide', 'très rapide'][v];
   },
   showThr() {
     $('#set-thr-val').textContent = Clap.threshold.toFixed(2);
@@ -325,6 +330,7 @@ const Settings = {
     $('#set-face').checked = Store.get('presence', true);
     $('#set-debug').checked = Debug.enabled;
     $('#set-perf').value = HandControl.setting();
+    $('#set-sens').value = Store.get('handSens', 2); this.showSens();
     $('#set-perf-info').textContent = HandControl.benchRate != null
       ? `Mesure : ${HandControl.benchRate.toFixed(0)} analyses/s possibles sur ${HandControl.delegate} (${HandControl.model === 'lite' ? 'modèle lite' : 'modèle complet'}) → mode ${HandControl.perf ? 'Performance' : 'normal'}${HandControl.setting() === 'auto' ? ' (automatique, seuil : 25/s)' : ' (forcé)'}.`
       : 'Mesuré au premier démarrage de la main.';
@@ -346,6 +352,7 @@ const Settings = {
     Store.set('handControl', cam); Store.set('presence', face);
     Debug.setEnabled($('#set-debug').checked);
     Store.set('perfMode', $('#set-perf').value);
+    Store.set('handSens', +$('#set-sens').value); HandControl.resetFilters();
     if (HandControl.enabled) HandControl.applyPerf(); else document.body.classList.toggle('perf', $('#set-perf').value === 'on');
     if (Jarvis.mode !== 'offline') {
       if (cam && !HandControl.enabled) HandControl.start().catch((e) => HUD.toast('Webcam : ' + e.message));
