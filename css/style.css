@@ -486,3 +486,12 @@ body.perf .panel.grabbed { box-shadow: none !important; outline: 2px solid var(-
 #captions .cr.ignored, #captions .cr.nowake { color: var(--amber); }
 #captions b { font-family: 'Orbitron'; font-size: 10px; letter-spacing: 2px; margin-right: 6px; color: var(--cyan); }
 #captions .cr.sent b { color: #7dffb0; }
+
+/* ================= Diagnostic ================= */
+#problem { position: fixed; top: 90px; right: 18px; width: min(420px, 92vw); z-index: 97; cursor: pointer;
+  background: rgba(30, 6, 8, .94); border: 1px solid var(--red); box-shadow: 0 0 18px rgba(255, 90, 90, .35); padding: 10px 14px; }
+#problem .pb-title { font-family: 'Orbitron'; font-size: 12px; letter-spacing: 2px; color: var(--red); margin-bottom: 4px; }
+#problem .pb-text { font-size: 15px; line-height: 1.35; color: #ffe; user-select: text; }
+#bug-report textarea { width: 100%; height: 46vh; background: #000a; color: #cfe; border: 1px solid var(--cyan-dim); font-family: ui-monospace, Consolas, monospace; font-size: 12px; padding: 8px; resize: vertical; }
+#bug-report .br-state { text-align: left; color: #7dffb0; }
+#keytest { max-height: 220px; overflow: auto; background: #000a; border: 1px solid var(--cyan-dim); padding: 8px; font-size: 12px; white-space: pre-wrap; color: #cfe; user-select: text; }

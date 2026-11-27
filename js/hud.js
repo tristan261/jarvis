@@ -68,6 +68,9 @@ const HUD = {
   },
 
   log(who, text, extra) {
+    if (who === 'jarvis' && text) Diag.reply(text);
+    if (who === 'user') Diag.command(text);
+    if (who === 'sys' && text) Diag.reply('(système) ' + text);
     const div = document.createElement('div');
     div.className = 'line ' + who;
     const b = document.createElement('b');

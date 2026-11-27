@@ -21,7 +21,7 @@ const OLD = (() => {
   let pass = 0, fail = 0;
   const ok = (n, c, x = '') => { c ? pass++ : fail++; console.log((c ? '✅ ' : '❌ ') + n + (x ? ' — ' + x : '')); };
   await p.goto(URL);
-  await p.evaluate(() => localStorage.clear());
+  await p.evaluate(() => { localStorage.clear(); localStorage.setItem('jarvis.clapThreshold', '9'); });
   await p.reload();
   await p.fill('#setup-key', 'gsk_test'); await p.click('#setup-go');
   await p.waitForTimeout(800);
@@ -175,6 +175,14 @@ const OLD = (() => {
   ok('Écho seul : pas d’interruption', r.stillAfterEcho);
   ok('Monsieur parle : interruption', r.interrupted);
   ok('… et sa phrase est envoyée sans l’écho', r.handled.length === 1 && r.handled[0] === 'attends quelle heure est-il', JSON.stringify(r.handled));
+
+  console.log('— Nouvelle demande pendant que Jarvis réfléchit —');
+  r = await run(async () => {
+    Sim.reset(); Jarvis.busy = true; Voice.speaking = false;
+    Sim.set(0, 'non plutôt mets du jazz', true); await sleep(1300);
+    const out = { handled: HANDLED.slice(), busy: Jarvis.busy }; Jarvis.busy = false; return out;
+  });
+  ok('La nouvelle phrase remplace la demande en cours (au lieu d’être ignorée)', r.handled.length === 1 && r.handled[0] === 'non plutôt mets du jazz', JSON.stringify(r));
 
   console.log('— Sous-titres « ce que Jarvis entend » —');
   await run(() => { Store.set('showHearing', true); Captions.refresh(); });

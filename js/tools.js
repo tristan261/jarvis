@@ -291,7 +291,8 @@ const Sites = {
 };
 
 // ---------- Exécution des actions (venant du cerveau ou des commandes locales) ----------
-function errorSpeech(e) {
+function errorSpeech(e) { return Problems.describe(e).speech; }
+function errorSpeechOld(e) {
   const m = (e && e.message) || String(e);
   if (m === 'RATE_LIMIT') return 'Je dois me reposer un instant, Monsieur.';
   if (m === 'NO_KEY') return 'Il me faut une clé gratuite Groq ou Gemini pour réfléchir, Monsieur. Ajoutez-la dans les réglages.';
@@ -374,10 +375,14 @@ async function runActions(actions) {
         case 'desactiver': Jarvis.sleepAfterSpeech = true; break;
         case 'aide': Help.show(); break;
         case 'ecouter': Jarvis.goActive(); break;
+        case 'bug': {
+          const copied = await Diag.copy();
+          followUps.push(copied ? 'Le rapport de bug est copié dans le presse-papiers, Monsieur. Collez-le simplement dans votre message.' : 'Voici le rapport de bug, Monsieur. Cliquez sur « Copier » puis collez-le dans votre message.');
+          break;
+        }
       }
     } catch (e) {
-      console.warn(e);
-      followUps.push(errorSpeech(e));
+      followUps.push(Problems.explain(a.type, e));
     }
   }
   return followUps;

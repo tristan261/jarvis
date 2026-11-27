@@ -171,6 +171,16 @@
 <div id="debug-chrono" class="hidden"></div>
 <div id="captions" class="hidden"><div class="cl"></div><div class="cs"></div></div>
 <div id="flash"></div>
+<div id="problem" class="hidden" title="Cliquer pour fermer"><div class="pb-title"></div><div class="pb-text"></div></div>
+<div id="bug-report" class="overlay hidden">
+  <div class="card wide">
+    <div class="card-title">RAPPORT DE BUG</div>
+    <p class="br-state"></p>
+    <textarea readonly spellcheck="false"></textarea>
+    <small class="muted">Aucune clé API n’est incluse dans ce rapport.</small>
+    <div class="row gap end"><button id="br-dl">Télécharger (.txt)</button><button id="br-copy" class="primary">Copier</button><button id="br-close">Fermer</button></div>
+  </div>
+</div>
 <div id="toast"></div>
 
 <!-- ===== Écran d'initialisation ===== -->
@@ -240,9 +250,12 @@
     <div class="row gap">
       <button id="set-test-voice">Tester la voix</button>
       <button id="set-install" class="hidden">Installer l'application</button>
+      <button id="set-testkeys">Tester mes clés</button>
+      <button id="set-bug">Signaler un bug</button>
       <button id="set-forget" class="danger">Effacer la mémoire</button>
       <button id="set-delkey" class="danger">Supprimer la clé</button>
     </div>
+    <pre id="keytest" class="hidden"></pre>
     <div class="row gap end">
       <button id="set-close">Fermer</button>
       <button id="set-save" class="primary">Enregistrer</button>
@@ -251,6 +264,7 @@
 </div>
 
 <script src="js/storage.js"></script>
+<script src="js/diag.js"></script>
 <script src="js/hud.js"></script>
 <script src="js/voice.js"></script>
 <script src="js/recognition.js"></script>

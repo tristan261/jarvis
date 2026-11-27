@@ -79,3 +79,10 @@ Dossier `tests/` (non publié sur le site) : `lot1.test.js`, `fonctions.test.js`
 - La phrase part après **1,2 s de silence** (réglable dans ⚙ de 0,6 à 2,5 s) ; tant que le texte change, Jarvis attend.
 - Le mot « Jarvis » est retiré où qu'il soit (début, milieu, fin) sans toucher au reste ; « hey / dis / ok » ne sont retirés que s'ils précèdent « Jarvis ».
 - ⚙ → « Afficher ce que Jarvis entend » : sous-titres en direct (J'ENTENDS…, ÉCHO IGNORÉ, ENVOYÉ « … », IGNORÉ) pour voir exactement où ça coupe.
+
+## Diagnostic et quotas
+- **« Jarvis, il y a un bug »** ou ⚙ → **Signaler un bug** : copie un rapport complet (phrases entendues/envoyées, réponses, erreurs console/réseau/IA/caméra/micro, quotas par modèle, chrono, mode Performance, voix, appareil). Aucune clé API n'y figure (masquage automatique).
+- **⚙ → Tester mes clés** : appelle réellement Groq et Gemini, modèle par modèle, et affiche le code et le message d'erreur exacts.
+- Chaque échec est dit à l'oral **et** expliqué dans un encadré rouge à l'écran.
+- **Quotas** : consigne système courte et adaptée à la question (~150 à 300 tokens au lieu de ~2 000), 6 derniers messages raccourcis, mémoire filtrée selon la question, outils listés seulement si utiles. Suivi local des quotas par modèle (8 000 tokens/min, 30 req/min, 1 000 req/jour chez Groq gratuit) : un modèle presque plein est évité avant le refus ; un refus ne bloque que ce modèle (raison exacte et délai lus dans la réponse de Groq). Rotation `gpt-oss-20b` → `qwen3.8-27b` → `gpt-oss-120b`, puis Gemini `3.5-flash-lite` (annoncé à l'oral). « Accordez-moi N secondes » seulement si tout est saturé.
+- Les en-têtes `x-ratelimit` de Groq ne sont pas lisibles par une page web (Groq ne les expose pas au navigateur) : le rapport utilise les messages de refus de Groq et la consommation réelle renvoyée dans chaque réponse.

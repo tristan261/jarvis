@@ -28,6 +28,8 @@ const URL = process.argv[2];
   const lastJarvis = () => p.$$eval('#transcript .jarvis', ls => ls.length ? ls[ls.length - 1].textContent.replace(/^JARVIS/, '') : '');
 
   await p.goto(URL);
+  await p.evaluate(() => { localStorage.clear(); localStorage.setItem('jarvis.clapThreshold', '9'); });
+  await p.reload();
   await p.fill('#setup-key', 'gsk_test'); await p.fill('#setup-city', 'Paris'); await p.click('#setup-go');
   await p.waitForTimeout(600);
   await p.evaluate(() => { Clap.threshold = 9; }); // le faux micro de Chromium émet des bips pris pour des claps

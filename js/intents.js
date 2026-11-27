@@ -47,6 +47,10 @@ const Intents = {
     if (/^(quitte|sors du|arr[eê]te le) mode (ar|réalité augmentée|realite augmentee|hologramme)/.test(t))
       return { reponse: 'Retour à l’affichage standard, Monsieur.', actions: [A('quitter_ar')] };
 
+    // ----- Signaler un bug -----
+    if (/il y a (un|des) (bug|probl[eè]me|souci)|signale[rz]? (un |le )?(bug|probl[eè]me)|rapport de bug|[cç]a (ne )?marche pas|ça bug|ca bug/.test(t))
+      return { reponse: '', actions: [A('bug')] };
+
     // ----- Aide -----
     if (/qu'est[- ]ce que tu sais faire|que sais[- ]tu faire|tu sais faire quoi|quelles sont tes (commandes|fonctions)|liste des commandes|^aide$|^help$/.test(t))
       return { reponse: Help.spoken, actions: [A('aide')] };

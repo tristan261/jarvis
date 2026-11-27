@@ -25,7 +25,7 @@ const Jarvis = {
       HUD.indicator('clap', true);
     } catch (e) {
       HUD.indicator('clap', 'err');
-      HUD.toast('Micro refusé : autorisez le micro (icône à gauche de l’adresse) puis rechargez la page.', 9000);
+      Problems.explain('micro', e);
     }
 
     // 2. Reconnaissance vocale
@@ -41,8 +41,9 @@ const Jarvis = {
     }
 
     // 3. Main et présence (webcam)
-    if (Store.get('handControl', true)) HandControl.start().catch((e) => { HUD.indicator('cam', 'err'); HUD.toast('Webcam : ' + e.message, 6000); });
-    if (Store.get('presence', true)) Presence.start().catch((e) => { HUD.indicator('face', 'err'); console.warn('Présence', e); });
+    if (Store.get('handControl', true)) HandControl.start().catch((e) => { HUD.indicator('cam', 'err'); this.announce(Problems.explain(/Permission|NotAllowed|NotFound|NotReadable/i.test(e.name) ? 'camera' : 'main', e)); });
+    // Détection de visage : démarrée 8 s plus tard (sa création bloque l'affichage ~1,5 s sur un appareil modeste)
+    if (Store.get('presence', true)) setTimeout(() => Presence.start().catch((e) => { HUD.indicator('face', 'err'); Diag.error('presence', e.message); }), 8000);
 
     // 4. Données et services
     Status.init();
@@ -180,6 +181,8 @@ const Jarvis = {
 
   onHeard(text, tEnd) {
     HUD.interim('');
+    // Monsieur reparle pendant que Jarvis réfléchit (avant de répondre) : la nouvelle demande remplace l'ancienne
+    if (this.busy && !Voice.speaking && !this.waking && text.trim().split(/\s+/).length >= 2) { this.interrupt(); Diag.error('conversation', 'demande remplacée par : ' + text); }
     if (this.busy || Voice.speaking || this.waking) { Captions.show(text, 'ignored'); return; }
     const m = text.match(WAKE_RE);
     const active = this.mode === 'active' && Date.now() < this.activeUntil;
@@ -236,6 +239,7 @@ const Jarvis = {
       if (!sentence || !live()) return;
       if (!started) { started = true; HUD.setState('speaking'); Ears.startSpeaking(); Clap.muted = true; line = HUD.log('jarvis', ''); }
       line.appendChild(document.createTextNode((spokenAll.length ? ' ' : '') + sentence));
+      Diag.reply(sentence);
       spokenAll.push(sentence);
       vs.push(sentence);
     };
@@ -261,8 +265,8 @@ const Jarvis = {
         const fb = LocalBrain.handle(text);
         if (fb) { (await runActions(fb.actions)).forEach(out); out(fb.reponse); }
         else {
-          if (e.message !== 'RATE_LIMIT' && e.message !== 'NO_KEY') HUD.indicator('ai', 'err');
-          out(errorSpeech(e));
+          if (!['RATE_LIMIT', 'NO_KEY'].includes(e.code || e.message)) HUD.indicator('ai', 'err');
+          out(Problems.explain('conversation', e));
         }
       }
     }
@@ -351,6 +355,7 @@ const Captions = {
   enabled() { return Store.get('showHearing', false); },
   refresh() { $('#captions').classList.toggle('hidden', !this.enabled()); },
   show(text, state) {
+    Diag.hear(text, state);
     if (!this.enabled()) return;
     const el = $('#captions'); el.classList.remove('hidden');
     const live = el.querySelector('.cl'), sent = el.querySelector('.cs');
@@ -387,6 +392,20 @@ const Settings = {
     };
     $('#set-forget').onclick = () => { if (confirm('Effacer toute la mémoire des conversations ?')) { Memory.clear(); this.renderMemory(); HUD.toast('Mémoire effacée.'); } };
     $('#set-delkey').onclick = () => { if (confirm('Supprimer la clé API Groq de ce navigateur ?')) { Store.del('groqkey'); HUD.indicator('ai', false); HUD.toast('Clé supprimée.'); } };
+    $('#set-bug').onclick = () => Diag.copy();
+    $('#set-testkeys').onclick = async () => {
+      const box = $('#keytest'); box.classList.remove('hidden'); box.textContent = 'Test en cours…\n';
+      // enregistre d'abord une clé tout juste collée
+      const k = $('#set-key').value.trim(), g = $('#set-gemini').value.trim();
+      if (k.startsWith('gsk_')) Store.set('groqkey', k);
+      if (g) Store.set('geminikey', g);
+      Diag.keyTest = await Brain.testKeys((l) => { box.textContent += l + '\n'; });
+      box.textContent += '\nTerminé. Ces lignes figurent aussi dans « Signaler un bug ».';
+    };
+    $('#br-copy').onclick = async () => { const t = $('#bug-report textarea'); t.select(); try { await navigator.clipboard.writeText(t.value); } catch (e) { document.execCommand('copy'); } $('#bug-report .br-state').textContent = '✅ Copié : collez-le (Ctrl+V) dans votre message.'; };
+    $('#br-dl').onclick = () => Diag.download();
+    $('#br-close').onclick = () => $('#bug-report').classList.add('hidden');
+    $('#problem').onclick = () => $('#problem').classList.add('hidden');
     $('#set-install').onclick = async () => { if (this.installPrompt) { this.installPrompt.prompt(); this.installPrompt = null; $('#set-install').classList.add('hidden'); } };
     window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); this.installPrompt = e; $('#set-install').classList.remove('hidden'); });
     Clap.onSingle = () => { const s = $('#clap-test'); s.textContent = '👏 clap détecté !'; clearTimeout(this._ct); this._ct = setTimeout(() => (s.textContent = ''), 800); };

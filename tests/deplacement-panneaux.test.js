@@ -4,7 +4,7 @@ const { chromium } = require('playwright');
   const p = await b.newPage({ viewport: { width: 1366, height: 768 } });
   const errs = []; p.on('pageerror', e => errs.push(e.message));
   await p.goto(process.argv[2]);
-  await p.evaluate(() => { localStorage.clear(); localStorage.setItem('jarvis.perfMode', '"on"'); });
+  await p.evaluate(() => { localStorage.clear(); localStorage.setItem('jarvis.clapThreshold', '9'); localStorage.setItem('jarvis.perfMode', '"on"'); });
   await p.reload();
   await p.fill('#setup-key', 'gsk_test'); await p.click('#setup-go');
   await p.waitForFunction(() => HandControl.enabled, null, { timeout: 120000 });
