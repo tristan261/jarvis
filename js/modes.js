@@ -147,7 +147,7 @@ const Help = {
     ['Savoir', ['« C’est qui Marie Curie ? » / « C’est quoi un trou noir ? »', '« Météo » / « Quel temps à Lyon ? »', '« Ouvre YouTube » / « Cherche… »']],
     ['Protocoles', ['« Protocole fête » : radio + HUD multicolore', '« Protocole concentration » : pomodoro 25 min', '« Protocole nuit » : HUD sombre, voix douce', '« Fin du protocole »']],
     ['Système', ['« État du système » : batterie et réseau', '« Merci, ce sera tout » : veille']],
-    ['Gestes de la main', ['Pointer l’index 1 s ou pincer : activer un bouton', 'Pincer un panneau : l’attraper, relâcher : le poser', 'Deux mains pincées qu’on écarte : agrandir', 'Lancer un panneau vers le bord : le fermer', 'Main ouverte 1 s : menu radial', 'Poing fermé : Jarvis se tait', 'Balayage gauche / droite : panneau suivant / précédent']]
+    ['Gestes de la main', ['Le réticule se place entre le pouce et l’index : visez, puis pincez (il ne bouge pas pendant le pincement)', 'Pointer 1 s ou pincer : activer un bouton (les boutons du dock « aimantent » le réticule)', 'Vitesse du curseur réglable dans ⚙ (1 = très précis, 5 = très rapide)', 'Pincer un panneau : l’attraper, relâcher : le poser', 'Deux mains pincées qu’on écarte : agrandir', 'Lancer un panneau vers le bord : le fermer', 'Main ouverte 1 s : menu radial', 'Poing fermé : Jarvis se tait', 'Balayage gauche / droite : panneau suivant / précédent']]
   ],
   render() {
     $('#help-body').innerHTML = this.SECTIONS.map(([t, items]) =>

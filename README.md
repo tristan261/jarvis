@@ -29,7 +29,8 @@ Les commandes courantes sont reconnues **localement** (instantané, et ça march
 ## Gestes de la main (webcam)
 | Geste | Effet |
 |---|---|
-| Pointer l'index 1 s sur un bouton du dock ou du menu (anneau de progression) | Activer |
+| Le réticule se place **entre le pouce et l'index** : il ne bouge pas quand on pince | Viser précisément |
+| Pointer 1 s sur un bouton du dock ou du menu (anneau de progression, le bouton « aimante » le réticule) | Activer |
 | Pincer (pouce + index) | Cliquer / attraper un panneau (contour doré) |
 | Bouger en pinçant, puis relâcher | Déplacer puis poser le panneau |
 | Deux mains pincées qu'on écarte | Agrandir le panneau |
@@ -54,3 +55,9 @@ images de 256 px, ~18 analyses/s avec curseur à 60 i/s (filtre One Euro + préd
 visage non analysé tant qu'une main est suivie, HUD allégé (moins d'anneaux, pas d'ombres).
 Dans tous les modes : aucune main depuis 3 s → balayage léger 2 fois/s ; onglet caché → détection arrêtée.
 Le chrono de debug (⚙) affiche les analyses/s de la main.
+
+## Précision de la main
+- Vitesse du curseur réglable dans ⚙ (1 = très précis … 5 = très rapide ; 2 par défaut).
+- Le curseur suit le milieu pouce-index (stable pendant le pincement) et vise la position d'il y a 140 ms au moment du pincement.
+- Tolérance de 30 px et effet « aimant » autour des boutons du dock et du menu radial ; le curseur ralentit au-dessus d'un bouton.
+- Pincement plus facile à déclencher et plus difficile à lâcher par accident ; un panneau tenu survit à 0,8 s de perte de suivi.
