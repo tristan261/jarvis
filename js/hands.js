@@ -576,6 +576,7 @@ const Radial = {
     { icon: 'timer', label: 'Minuteur', panel: 'panel-timer' },
     { icon: 'music', label: 'Musique', panel: 'panel-player' },
     { icon: 'search', label: 'Recherche', panel: 'panel-search' },
+    { icon: 'tabs', label: 'Onglets', panel: 'panel-tabs' },
     { icon: 'mic', label: 'Écouter', run: () => { Jarvis.goActive(); Sound.chirp(); HUD.toast('Je vous écoute, Monsieur.', 1500); } },
     { icon: 'ar', label: 'Mode AR', run: () => (View.current === 'ar' ? View.exitAR() : View.enterAR().catch((e) => HUD.toast(errorSpeech(e)))) },
     { icon: 'help', label: 'Aide', panel: 'panel-help' },

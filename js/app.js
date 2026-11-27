@@ -517,6 +517,11 @@ window.addEventListener('DOMContentLoaded', () => {
   Help.render();
   Debug.setEnabled(Debug.enabled);
   Captions.refresh();
+  Ext.init();
+  $('#tabs-refresh').onclick = () => Tabs.refresh();
+  $('#tabs-sort').onclick = () => runExtAction({ type: 'onglets_ranger' }).then((t) => HUD.toast(t)).catch((e) => Problems.explain('extension', e));
+  $('#tabs-dups').onclick = () => runExtAction({ type: 'onglets_doublons' }).then((t) => HUD.toast(t)).catch((e) => Problems.explain('extension', e));
+  $('#tabs-shot').onclick = () => runExtAction({ type: 'capture_onglet' }).then((t) => HUD.toast(t)).catch((e) => Problems.explain('extension', e));
   Notes.render(); Timers.render(); Reminders.render(); Todo.render(); Jobs.render();
 
   // Formulaires et boutons des panneaux

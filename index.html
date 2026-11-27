@@ -34,6 +34,7 @@
     <span id="ind-cam" class="ind">MAIN</span>
     <span id="ind-face" class="ind">VISAGE</span>
     <span id="ind-ai" class="ind">IA</span>
+    <span id="ind-ext" class="ind" title="Extension Chrome Jarvis">EXT</span>
     <span id="ind-batt" class="ind hidden">BATT</span>
     <span id="ind-net" class="ind">RÉSEAU</span>
   </div>
@@ -126,6 +127,14 @@
     <div id="wiki-title"></div>
     <div id="wiki-text" class="muted">Demandez « Jarvis, c'est qui… » ou « c'est quoi… ».</div>
     <a id="wiki-link" target="_blank" rel="noopener" hidden>Lire l'article complet ↗</a>
+  </div>
+</section>
+
+<section class="panel closed" id="panel-tabs" data-icon="tabs" data-title="Onglets">
+  <div class="panel-body">
+    <div class="row" style="justify-content:space-between;align-items:center;margin-top:0"><span id="tabs-count" class="muted"></span><button id="tabs-refresh" title="Actualiser">⟳</button></div>
+    <div id="tabs-list"></div>
+    <div class="quick"><button id="tabs-sort">Ranger</button><button id="tabs-dups">Fermer les doublons</button><button id="tabs-shot">Capture</button></div>
   </div>
 </section>
 
@@ -250,6 +259,7 @@
     <div class="row gap">
       <button id="set-test-voice">Tester la voix</button>
       <button id="set-install" class="hidden">Installer l'application</button>
+      <a id="set-ext" class="btnlink" href="extension.html" target="_blank">Installer l’extension Chrome</a>
       <button id="set-testkeys">Tester mes clés</button>
       <button id="set-bug">Signaler un bug</button>
       <button id="set-forget" class="danger">Effacer la mémoire</button>
@@ -271,6 +281,7 @@
 <script src="js/clap.js"></script>
 <script src="js/weather.js"></script>
 <script src="js/tools.js"></script>
+<script src="js/extension.js"></script>
 <script src="js/camera.js"></script>
 <script src="js/media.js"></script>
 <script src="js/modes.js"></script>

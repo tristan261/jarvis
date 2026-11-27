@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Extension JARVIS</title>
+<link rel="icon" href="icons/icon-192.png">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root { --cyan: #3fe0ff; --gold: #ffc845; --text: #d8f6ff; --muted: #8fb4c2; --bg: #02070d; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: radial-gradient(ellipse at top, #061523, var(--bg) 70%); color: var(--text); font-family: 'Rajdhani', system-ui, sans-serif; font-size: 18px; line-height: 1.45; }
+  main { max-width: 860px; margin: 0 auto; padding: 28px 16px 60px; }
+  h1 { font-family: 'Orbitron'; color: var(--cyan); letter-spacing: 4px; font-size: 26px; margin: 0 0 6px; }
+  .lead { color: var(--muted); margin: 0 0 22px; }
+  .step { border: 1px solid rgba(63,224,255,.35); background: rgba(4,18,30,.7); padding: 16px 18px; margin: 16px 0; }
+  .step h2 { font-family: 'Orbitron'; font-size: 15px; letter-spacing: 2px; color: var(--cyan); margin: 0 0 8px; }
+  .step h2 b { display: inline-block; width: 28px; height: 28px; line-height: 28px; text-align: center; border-radius: 50%; background: var(--cyan); color: #000; margin-right: 10px; }
+  .step img { width: 100%; border: 1px solid rgba(63,224,255,.35); margin-top: 10px; display: block; }
+  .btn { display: inline-block; margin-top: 8px; padding: 12px 20px; background: var(--gold); color: #000; font-weight: 700; text-decoration: none; border: none; border-radius: 4px; font-size: 18px; cursor: pointer; font-family: inherit; }
+  .btn.ghost { background: transparent; color: var(--cyan); border: 1px solid var(--cyan); }
+  code { background: #000a; padding: 2px 6px; color: var(--gold); border-radius: 3px; }
+  .note { color: var(--muted); font-size: 16px; }
+  .fr { color: var(--gold); font-weight: 700; }
+  .ok { border-color: #7dffb0; }
+  .ok h2 { color: #7dffb0; } .ok h2 b { background: #7dffb0; }
+  details { margin-top: 10px; } summary { cursor: pointer; color: var(--cyan); }
+  #state { padding: 10px 14px; border: 1px solid var(--muted); margin-bottom: 18px; }
+  #state.yes { border-color: #7dffb0; color: #7dffb0; }
+</style>
+</head>
+<body>
+<main>
+  <h1>EXTENSION CHROME JARVIS</h1>
+  <p class="lead">Elle permet à Jarvis de gérer vos onglets et fenêtres, mettre une vidéo en pause, faire des captures et regarder vos pages. Installation : environ 2 minutes, <b>aucune commande</b>.</p>
+  <div id="state">Vérification…</div>
+
+  <div class="step"><h2><b>1</b>TÉLÉCHARGER</h2>
+    <a class="btn" href="jarvis-extension.zip" download>⬇ Télécharger l’extension (ZIP)</a>
+    <p class="note">Le fichier <code>jarvis-extension.zip</code> arrive dans votre dossier « Téléchargements ».</p>
+  </div>
+
+  <div class="step"><h2><b>2</b>SORTIR LE DOSSIER DU ZIP</h2>
+    <p><b>Sur Chromebook :</b> ouvrez l’application <span class="fr">Fichiers</span> → <span class="fr">Téléchargements</span> → double-cliquez sur <code>jarvis-extension.zip</code>. Il s’ouvre comme un dossier : faites un clic droit sur le dossier <code>jarvis-extension</code> → <span class="fr">Copier</span>, puis allez dans <span class="fr">Téléchargements</span> → clic droit → <span class="fr">Coller</span>.</p>
+    <p><b>Sur PC Windows :</b> clic droit sur le ZIP → <span class="fr">Extraire tout…</span> → <span class="fr">Extraire</span>.</p>
+    <p class="note">Vous devez obtenir un dossier <code>jarvis-extension</code> qui contient un fichier <code>manifest.json</code>.</p>
+  </div>
+
+  <div class="step"><h2><b>3</b>OUVRIR LA PAGE DES EXTENSIONS</h2>
+    <p>Chrome interdit aux sites d’ouvrir cette page eux-mêmes. Copiez l’adresse, ouvrez un <b>nouvel onglet</b>, collez-la dans la barre d’adresse et appuyez sur <b>Entrée</b> :</p>
+    <p><code>chrome://extensions</code> <button class="btn ghost" id="copy">Copier l’adresse</button></p>
+  </div>
+
+  <div class="step"><h2><b>4</b>ACTIVER LE « MODE DÉVELOPPEUR »</h2>
+    <p>En haut à droite, activez le bouton <span class="fr">Mode développeur</span> (« Developer mode » si Chrome est en anglais).</p>
+    <img src="guide/etape-4-mode-developpeur.png" alt="Bouton Mode développeur en haut à droite de la page des extensions">
+  </div>
+
+  <div class="step"><h2><b>5</b>CHARGER L’EXTENSION</h2>
+    <p>Cliquez sur <span class="fr">Charger l’extension non empaquetée</span> (« Load unpacked »), puis choisissez le dossier <code>jarvis-extension</code> de l’étape 2 et cliquez sur <span class="fr">Ouvrir</span>.</p>
+    <img src="guide/etape-5-charger.png" alt="Bouton Charger l’extension non empaquetée en haut à gauche">
+  </div>
+
+  <div class="step"><h2><b>6</b>C’EST INSTALLÉ</h2>
+    <p>La carte <b>J.A.R.V.I.S. — compagnon</b> apparaît. Vérifiez que son interrupteur (en bas à droite de la carte) est bleu.</p>
+    <img src="guide/etape-6-installee.png" alt="Carte de l’extension J.A.R.V.I.S. compagnon installée">
+  </div>
+
+  <div class="step ok"><h2><b>7</b>REVENIR SUR JARVIS</h2>
+    <p>Rechargez la page de Jarvis (touche <b>F5</b> ou flèche ⟳). Le témoin <b>EXT</b> s’allume en haut à droite et Jarvis dit : <i>« Extension Chrome détectée, Monsieur. »</i></p>
+    <p>Essayez : <i>« Jarvis, liste mes onglets »</i>, <i>« va sur l’onglet YouTube »</i>, <i>« mets la vidéo en pause »</i>, <i>« fais une capture »</i>, <i>« range mes onglets »</i>.</p>
+    <a class="btn" href="./">Retour à Jarvis</a>
+  </div>
+
+  <details><summary>Ça ne marche pas ?</summary>
+    <ul>
+      <li><b>« Manifest file is missing »</b> : vous avez choisi le mauvais dossier. Choisissez celui qui contient <code>manifest.json</code> (souvent le dossier <code>jarvis-extension</code> à l’intérieur d’un autre).</li>
+      <li><b>Le témoin EXT reste éteint</b> : rechargez la page Jarvis ; vérifiez que l’interrupteur de la carte est bleu ; l’extension ne fonctionne que sur l’adresse <code>tristan261.github.io/jarvis</code>.</li>
+      <li><b>Chrome affiche un bandeau « extensions en mode développeur »</b> : c’est normal, vous pouvez le fermer.</li>
+      <li><b>Mettre à jour l’extension</b> : retéléchargez le ZIP, remplacez le dossier, puis cliquez sur la flèche ⟳ de la carte dans <code>chrome://extensions</code>.</li>
+      <li><b>Chromebook géré par une école ou une entreprise</b> : l’administrateur peut interdire le mode développeur. Jarvis fonctionne alors sans l’extension.</li>
+    </ul>
+  </details>
+</main>
+<script>
+  document.getElementById('copy').onclick = async (e) => { try { await navigator.clipboard.writeText('chrome://extensions'); e.target.textContent = '✅ Copié'; } catch (err) { e.target.textContent = 'Sélectionnez et copiez l’adresse'; } };
+  // L'extension installée répond aussi sur cette page ? (elle n'est active que sur Jarvis) → on vérifie via la page Jarvis
+  const st = document.getElementById('state');
+  let seen = false;
+  window.addEventListener('message', (e) => { if (e.data && e.data.source === 'jarvis-ext' && e.data.type === 'hello') { seen = true; st.className = 'yes'; st.textContent = '✅ Extension installée (version ' + e.data.version + '). Retournez sur Jarvis.'; } });
+  window.postMessage({ source: 'jarvis-page', cmd: 'ping' }, '*');
+  setTimeout(() => { if (!seen) st.textContent = 'Extension non détectée pour le moment : suivez les étapes ci-dessous.'; }, 1200);
+</script>
+</body>
+</html>

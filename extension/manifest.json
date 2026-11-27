@@ -1,0 +1,16 @@
+{
+  "manifest_version": 3,
+  "name": "J.A.R.V.I.S. — compagnon",
+  "version": "1.0.0",
+  "description": "Permet à Jarvis (tristan261.github.io/jarvis) de gérer vos onglets, fenêtres et vidéos à la voix et aux gestes.",
+  "permissions": ["tabs", "scripting", "activeTab"],
+  "host_permissions": ["<all_urls>"],
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [{
+    "matches": ["https://tristan261.github.io/jarvis/*", "http://localhost/*", "http://127.0.0.1/*"],
+    "js": ["bridge.js"],
+    "run_at": "document_start"
+  }],
+  "icons": { "16": "icon-16.png", "48": "icon-48.png", "128": "icon-128.png" },
+  "action": { "default_title": "J.A.R.V.I.S. — compagnon", "default_icon": { "16": "icon-16.png", "48": "icon-48.png" } }
+}

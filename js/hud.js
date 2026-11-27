@@ -2,6 +2,7 @@
 
 // ---------- Icônes (traits fins, dessinées pour JARVIS) ----------
 const ICONS = {
+  tabs: '<rect x="3" y="6" width="18" height="14" rx="2"/><path d="M3 10h18M7 6V4h6v2"/>',
   weather: '<circle cx="8" cy="8" r="3"/><path d="M8 2v1.5M2 8h1.5M3.8 3.8l1 1M12.2 3.8l-1 1"/><path d="M8 19h9a3.5 3.5 0 0 0 .4-7A5 5 0 0 0 8.3 12.6 3.2 3.2 0 0 0 8 19z"/>',
   notes: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/>',
   tasks: '<path d="M4 6l2 2 3.5-3.5M4 13l2 2 3.5-3.5M13 7h7M13 14h7M4 20h16"/>',
@@ -112,7 +113,8 @@ const Panels = {
   DEFAULT_OPEN: ['panel-weather', 'panel-notes', 'panel-tasks', 'panel-timer', 'panel-player', 'panel-search'],
   LEFT: ['panel-weather', 'panel-tasks', 'panel-notes'],
   RIGHT: ['panel-search', 'panel-player', 'panel-timer'],
-  CENTER: ['panel-wiki', 'panel-help'],
+  // panneaux ouverts à la demande (centre) : wiki, aide, onglets
+  CENTER: ['panel-wiki', 'panel-help', 'panel-tabs'],
   focusIdx: -1,
 
   init() {
@@ -297,6 +299,7 @@ const Dock = {
     { panel: 'panel-timer', icon: 'timer', label: 'Minuteur' },
     { panel: 'panel-player', icon: 'music', label: 'Musique' },
     { panel: 'panel-search', icon: 'search', label: 'Recherche' },
+    { panel: 'panel-tabs', icon: 'tabs', label: 'Onglets' },
     { sep: true },
     { action: 'settings', icon: 'settings', label: 'Réglages' }
   ],

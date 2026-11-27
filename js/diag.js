@@ -162,6 +162,7 @@ const Problems = {
     if (name === 'NotReadableError') return { speech: 'La caméra est déjà utilisée ailleurs, Monsieur.', screen: 'La caméra est occupée par une autre application ou un autre onglet (Meet, Zoom…). Fermez-le puis réessayez.' };
     if (name === 'TypeError' || m === 'NETWORK') return { speech: 'Je n’arrive pas à joindre le service, Monsieur. Vérifiez la connexion.', screen: 'Connexion impossible' + (where ? ' (' + (this.WHERE[where] || where) + ')' : '') + ' : réseau coupé, site bloqué ou service en panne.' };
     if (m === 'NO_EXTENSION') return { speech: 'Il me faut l’extension Chrome de Jarvis pour cela, Monsieur. Je vous affiche comment l’installer.', screen: 'Extension Chrome Jarvis non installée. Cliquez sur « Installer l’extension » (⚙) et suivez le guide : 2 minutes, sans aucune commande.' };
+    if (m === 'EXT_ERROR') return { speech: 'L’extension Chrome n’a pas pu le faire, Monsieur. La raison est affichée.', screen: 'Extension Chrome : ' + scrub(e.detail || 'erreur') + '.' };
     if (m === 'SERVER') return { speech: 'Le service rencontre une panne passagère, Monsieur.', screen: 'Service en panne passagère' + detail + '. Réessayez dans un instant.' };
     return { speech: 'Petit contretemps, Monsieur. Les détails sont affichés.', screen: scrub(e && e.detail ? m + detail : m) };
   },

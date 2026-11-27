@@ -495,3 +495,14 @@ body.perf .panel.grabbed { box-shadow: none !important; outline: 2px solid var(-
 #bug-report textarea { width: 100%; height: 46vh; background: #000a; color: #cfe; border: 1px solid var(--cyan-dim); font-family: ui-monospace, Consolas, monospace; font-size: 12px; padding: 8px; resize: vertical; }
 #bug-report .br-state { text-align: left; color: #7dffb0; }
 #keytest { max-height: 220px; overflow: auto; background: #000a; border: 1px solid var(--cyan-dim); padding: 8px; font-size: 12px; white-space: pre-wrap; color: #cfe; user-select: text; }
+
+/* ================= Onglets (extension) ================= */
+#panel-tabs { width: 360px; }
+#tabs-list { max-height: 260px; overflow-y: auto; margin-top: 6px; }
+.tab-row { display: flex; align-items: center; gap: 6px; padding: 3px 0; border-bottom: 1px solid rgba(var(--cyan-rgb), .1); }
+.tab-row.active .tab-title { color: #fff; font-weight: 700; }
+.tab-row img { width: 16px; height: 16px; flex: none; }
+.tab-row .tab-title { flex: 1; min-width: 0; text-align: left; background: none !important; border: none !important; color: var(--text) !important; padding: 2px 4px !important; font-weight: 500 !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: 0 !important; }
+.tab-row .tab-title:hover { color: var(--cyan) !important; }
+.card .btnlink { display: inline-block; padding: 6px 10px; border: 1px solid var(--gold); color: var(--gold); text-decoration: none; border-radius: 3px; font-weight: 600; }
+#transcript img.snap.capture { transform: none; height: 90px; }

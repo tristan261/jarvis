@@ -67,9 +67,32 @@ const Intents = {
     if ((m = t.match(/(?:th[èe]me|mode|couleurs?|passe en)\s+(rouge(?: et or)?|or|armure|bleu|arc(?: reactor)?)/)))
       return { reponse: '', actions: [A('theme', m[1])] };
 
+    // ----- Onglets et fenêtres (extension Chrome) -----
+    if (/^(liste|montre|affiche|donne)[- ]?(moi )?(mes |les )?onglets|combien (d'|de )onglets|quels (sont les )?onglets|^mes onglets$/.test(t)) return { reponse: '', actions: [A('onglets_liste')] };
+    if ((m = t.match(/^(?:va|vas|passe|bascule|retourne|reviens|affiche|montre)(?:[- ]moi)?\s+(?:sur |à |a |vers )?(?:l'onglet|l’onglet|onglet)\s+(?:de |du |des |d')?(.+)$/))) return { reponse: '', actions: [A('onglet_aller', m[1])] };
+    if (/(ferme|supprime) (les )?(onglets en )?doublons|onglets en double/.test(t)) return { reponse: '', actions: [A('onglets_doublons')] };
+    if (/^ferme (cet onglet|l'onglet actuel|l'onglet courant|l'onglet)$/.test(t)) return { reponse: '', actions: [A('onglet_fermer', '')] };
+    if ((m = t.match(/^ferme\s+(tous les onglets|les onglets|l'onglet)\s+(?:de |du |des |d')?(.+)$/))) return { reponse: '', actions: [{ type: 'onglet_fermer', texte: m[2], url: /tous|les onglets/.test(m[1]) ? 'tous' : '', secondes: 0 }] };
+    if (/(range|trie|réorganise|reorganise|organise|classe) (mes |les )?onglets/.test(t)) return { reponse: '', actions: [A('onglets_ranger')] };
+    if ((m = t.match(/(?:cherche|trouve|recherche) dans (?:mes |les )?onglets\s+(.+)$/))) return { reponse: '', actions: [A('onglets_chercher', m[1])] };
+    if ((m = t.match(/^(?:ouvre|lance|mets)(?:[- ]moi)?\s+(.+?)\s+dans une nouvelle fen[eê]tre$/))) {
+      const name = m[1].replace(/^(le site |la page )/, '').trim();
+      const key = Object.keys(Sites.MAP).find((k) => name === k || name.includes(k));
+      const url = key ? Sites.MAP[key] : (/\.[a-z]{2,}$/.test(name.replace(/\s+/g, '')) ? 'https://' + name.replace(/\s+/g, '') : 'https://www.google.com/search?q=' + encodeURIComponent(name));
+      return { reponse: `J'ouvre ${key || name} dans une nouvelle fenêtre, Monsieur.`, actions: [{ type: 'fenetre_ouvrir', url, texte: '', secondes: 0 }] };
+    }
+    if (/(mets|met|fais) (la |cette )?(vid[ée]o|youtube|film|s[ée]rie|netflix) en pause|pause (la |sur )?(vid[ée]o|youtube|netflix)|^stop (la )?vid[ée]o/.test(t)) return { reponse: '', actions: [A('video', 'pause')] };
+    if (/(relance|reprends|reprend|remets|redémarre|redemarre|lance) (la |cette )?(vid[ée]o|lecture de la vid[ée]o|youtube|netflix)|(vid[ée]o|youtube) en lecture/.test(t)) return { reponse: '', actions: [A('video', 'play')] };
+    if (/^(fais|prends|fait)[- ]?(moi )?une capture|^capture (l'onglet|la page|cet onglet)|^capture d'[ée]cran( de l'onglet)?$/.test(t)) {
+      const q = (t.match(/de l'onglet\s+(?:de |du )?(.+)$/) || [])[1];
+      return { reponse: '', actions: [A('capture_onglet', q || '')] };
+    }
+
     // ----- Musique -----
     if (/^(stop|arr[eê]te|coupe|éteins|eteins)( la)? (musique|radio)|^silence musique/.test(t)) return { reponse: 'Musique arrêtée, Monsieur.', actions: [A('musique', 'stop')] };
-    if (/^(mets|fais) (la musique )?(en )?pause/.test(t)) return { reponse: '', actions: [A('musique', 'pause')] };
+    // « Mets en pause » : la radio si elle joue, sinon la vidéo de l'onglet (extension)
+    if (/^(mets|fais) (la musique )?(en )?pause|^pause$/.test(t)) return { reponse: '', actions: [(!Radio.isOn() && Ext.ready && !/musique/.test(t)) ? A('video', 'pause') : A('musique', 'pause')] };
+    if (/^(reprends|reprend|relance|play|lecture)$/.test(t)) return { reponse: '', actions: [(!Radio.audio.src && Ext.ready) ? A('video', 'play') : A('musique', 'reprendre')] };
     if (/(radio|station) suivante|change (de )?(radio|station)|autre (radio|station)/.test(t)) return { reponse: 'Station suivante.', actions: [A('musique', 'suivante')] };
     if ((m = t.match(/volume (?:à|a)?\s*(\d+)/))) return { reponse: '', actions: [A('musique', m[1])] };
     if (/^(monte|augmente)( le)? (son|volume)|^plus fort$|^(monte|augmente) la musique/.test(t)) return { reponse: 'Bien, Monsieur.', actions: [A('musique', 'plus')] };

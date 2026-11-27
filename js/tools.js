@@ -278,11 +278,16 @@ const Sites = {
   },
   open(url) {
     if (!/^https?:\/\//i.test(url)) url = 'https://' + url;
+    // Avec l'extension : ouverture garantie (jamais bloquée par l'anti pop-up de Chrome)
+    if (typeof Ext !== 'undefined' && Ext.ready) {
+      Ext.call('open', { url }).catch((e) => { Problems.explain('extension', e); window.open(url, '_blank'); });
+      return true;
+    }
     const w = window.open(url, '_blank');
     if (!w) {
       const a = document.createElement('a'); a.href = url; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Ouvrir ' + url.replace(/^https?:\/\//, '');
       HUD.log('sys', 'Fenêtre bloquée par Chrome — ', a);
-      HUD.toast('Chrome a bloqué l’onglet : autorisez les pop-ups pour ce site (icône à droite de la barre d’adresse).', 8000);
+      Problems.show('Ouverture bloquée', 'Chrome a bloqué l’onglet. Autorisez les pop-ups pour ce site (icône à droite de la barre d’adresse), ou installez l’extension Jarvis (⚙) : elle ouvre les sites sans blocage.');
       return false;
     }
     return true;
@@ -375,6 +380,12 @@ async function runActions(actions) {
         case 'desactiver': Jarvis.sleepAfterSpeech = true; break;
         case 'aide': Help.show(); break;
         case 'ecouter': Jarvis.goActive(); break;
+        case 'onglets_liste': case 'onglet_aller': case 'onglet_fermer': case 'onglets_ranger': case 'onglets_doublons':
+        case 'onglets_chercher': case 'fenetre_ouvrir': case 'video': case 'capture_onglet': {
+          const said = await runExtAction(a);
+          if (said) followUps.push(said);
+          break;
+        }
         case 'bug': {
           const copied = await Diag.copy();
           followUps.push(copied ? 'Le rapport de bug est copié dans le presse-papiers, Monsieur. Collez-le simplement dans votre message.' : 'Voici le rapport de bug, Monsieur. Cliquez sur « Copier » puis collez-le dans votre message.');

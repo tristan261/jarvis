@@ -86,3 +86,10 @@ Dossier `tests/` (non publié sur le site) : `lot1.test.js`, `fonctions.test.js`
 - Chaque échec est dit à l'oral **et** expliqué dans un encadré rouge à l'écran.
 - **Quotas** : consigne système courte et adaptée à la question (~150 à 300 tokens au lieu de ~2 000), 6 derniers messages raccourcis, mémoire filtrée selon la question, outils listés seulement si utiles. Suivi local des quotas par modèle (8 000 tokens/min, 30 req/min, 1 000 req/jour chez Groq gratuit) : un modèle presque plein est évité avant le refus ; un refus ne bloque que ce modèle (raison exacte et délai lus dans la réponse de Groq). Rotation `gpt-oss-20b` → `qwen3.8-27b` → `gpt-oss-120b`, puis Gemini `3.5-flash-lite` (annoncé à l'oral). « Accordez-moi N secondes » seulement si tout est saturé.
 - Les en-têtes `x-ratelimit` de Groq ne sont pas lisibles par une page web (Groq ne les expose pas au navigateur) : le rapport utilise les messages de refus de Groq et la consommation réelle renvoyée dans chaque réponse.
+
+## Extension Chrome compagnon (Lot 2)
+Dossier `extension/` (Manifest V3) ; ZIP prêt à installer : `jarvis-extension.zip` ; guide pas à pas avec captures : **https://tristan261.github.io/jarvis/extension.html** (aussi dans ⚙ → « Installer l'extension Chrome »).
+- Installation sans terminal : `chrome://extensions` → Mode développeur → « Charger l'extension non empaquetée » → dossier `jarvis-extension`.
+- Communication : un petit script de l'extension (« pont ») est injecté dans la page Jarvis ; la page lui envoie ses commandes par messages. Jarvis détecte tout seul si l'extension est installée (témoin **EXT**) et propose de l'installer sinon.
+- Commandes : lister / aller sur / fermer / ranger les onglets, fermer les doublons, chercher dans les onglets, ouvrir dans un nouvel onglet ou une nouvelle fenêtre (jamais bloqué par l'anti pop-up), pause / lecture de la vidéo (même muette, dans n'importe quel onglet), capture de l'onglet. Panneau « Onglets » (dock et menu radial).
+- Après une modification du dossier `extension/`, régénérer `jarvis-extension.zip`.
