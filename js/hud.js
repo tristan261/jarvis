@@ -2,6 +2,7 @@
 
 // ---------- Icônes (traits fins, dessinées pour JARVIS) ----------
 const ICONS = {
+  mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',
   globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/>',
   tabs: '<rect x="3" y="6" width="18" height="14" rx="2"/><path d="M3 10h18M7 6V4h6v2"/>',
   weather: '<circle cx="8" cy="8" r="3"/><path d="M8 2v1.5M2 8h1.5M3.8 3.8l1 1M12.2 3.8l-1 1"/><path d="M8 19h9a3.5 3.5 0 0 0 .4-7A5 5 0 0 0 8.3 12.6 3.2 3.2 0 0 0 8 19z"/>',
@@ -115,7 +116,7 @@ const Panels = {
   LEFT: ['panel-weather', 'panel-tasks', 'panel-notes'],
   RIGHT: ['panel-search', 'panel-player', 'panel-timer'],
   // panneaux ouverts à la demande (centre) : wiki, aide, onglets
-  CENTER: ['panel-wiki', 'panel-help', 'panel-tabs', 'panel-holo'],
+  CENTER: ['panel-wiki', 'panel-help', 'panel-tabs', 'panel-holo', 'panel-mail'],
   focusIdx: -1,
 
   init() {

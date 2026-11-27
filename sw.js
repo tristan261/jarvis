@@ -2,7 +2,7 @@
 // Stratégie « réseau d'abord » : toujours la dernière version en ligne, la copie en cache sinon.
 const CACHE = 'jarvis-v19';
 const SHELL = ['./', 'index.html', 'css/style.css', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png',
-  'js/storage.js', 'js/diag.js', 'js/hud.js', 'js/voice.js', 'js/recognition.js', 'js/clap.js', 'js/weather.js', 'js/tools.js', 'js/extension.js', 'js/holo.js', 'js/camera.js',
+  'js/storage.js', 'js/diag.js', 'js/hud.js', 'js/voice.js', 'js/recognition.js', 'js/clap.js', 'js/weather.js', 'js/tools.js', 'js/extension.js', 'js/holo.js', 'js/daily.js', 'js/camera.js',
   'js/media.js', 'js/modes.js', 'js/vision.js', 'js/presence.js', 'js/brain.js', 'js/websearch.js', 'js/intents.js', 'js/hands.js', 'js/hand-worker.js', 'js/vendor/vision_bundle.js', 'js/app.js'];
 
 self.addEventListener('install', (e) => {

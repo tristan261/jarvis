@@ -67,6 +67,17 @@ const Intents = {
     if (/ferme (le |l')?(globe|hologramme)/.test(t)) return { reponse: 'Hologramme rangé, Monsieur.', actions: [A('holo_fermer')] };
     if (/calibr(e|er|ez|ation)( (mes|les))? ?(gestes|mains?|la main)?$/.test(t) && /calibr/.test(t)) return { reponse: '', actions: [A('calibrer')] };
 
+    // ----- Assistant du quotidien -----
+    if (/^(fais[- ]moi |donne[- ]moi |lance |je veux )?(un |le |mon )?(briefing|brief|point du jour|r[ée]sum[ée] de (la|ma) journ[ée]e|programme du jour)( complet| du jour| du matin)?$/.test(t)) return { reponse: '', actions: [A('briefing')] };
+    if (/^(mode dict[ée]e|(je vais |je veux )?dicter|(lance|commence|d[ée]marre)[sz]? (une |la )?dict[ée]e|prends? (une note )?en dict[ée]e|dict[ée]e)( une note)?$/.test(t)) return { reponse: '', actions: [A('dictee')] };
+    if (/^(?:[ée]cris|r[ée]dige|pr[ée]pare|envoie|fais)[sz]?[- ]?(?:moi )?(?:un |une )?(?:mail|e-?mail|courriel|message ?mail)\b/.test(t)) return { reponse: '', actions: [A('mail', raw)] };
+    if ((m = t.match(/^(?:traduis|traduire|traduisez|comment (?:on )?dit[- ]on|comment dire)\s+(?:moi\s+)?[«"]?(.+?)[»"]?\s+(?:en|in)\s+([a-zéè]+)$/))) {
+      const lang = Translate.LANGS[norm(m[2])];
+      if (lang) return { reponse: '', actions: [A('traduction', m[1] + '|' + lang)] };
+    }
+    if (Convert.parse(t)) return { reponse: '', actions: [A('conversion', t)] };
+    if (Calc.toExpr(t)) return { reponse: '', actions: [A('calcul', t)] };
+
     // ----- Signaler un bug -----
     if (/il y a (un|des) (bug|probl[eè]me|souci)|signale[rz]? (un |le )?(bug|probl[eè]me)|rapport de bug|[cç]a (ne )?marche pas|ça bug|ca bug/.test(t))
       return { reponse: '', actions: [A('bug')] };
@@ -84,6 +95,9 @@ const Intents = {
       return { reponse: '', actions: [A('vision', raw)] };
 
     // ----- Protocoles -----
+    if (/^(cr[ée]e|cr[ée]er|ajoute|enregistre|fabrique|programme)[sz]?[- ]?(moi )?(un|le|une) (nouveau )?protocole/.test(t)) return { reponse: '', actions: [A('protocole_creer', raw)] };
+    if ((m = t.match(/^(?:supprime|efface|oublie)[sz]? (?:le )?protocole (.+)$/))) return { reponse: '', actions: [A('protocole_suppr', m[1])] };
+    if (/(liste|quels sont|donne[- ]moi|montre[- ]moi)( la liste de)? (mes|les|tes) protocoles/.test(t)) return { reponse: '', actions: [A('protocoles_liste')] };
     if (/(fin|arr[eê]te|d[ée]sactive|annule|stop)( du| le)? protocole/.test(t)) return { reponse: '', actions: [A('protocole', 'fin')] };
     if ((m = t.match(/protocole\s+(.+)/))) return { reponse: '', actions: [A('protocole', m[1])] };
 

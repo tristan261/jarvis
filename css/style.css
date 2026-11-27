@@ -522,3 +522,12 @@ body.perf .panel.grabbed { box-shadow: none !important; outline: 2px solid var(-
 .calib-track { height: 6px; background: rgba(63,224,255,.15); border-radius: 3px; overflow: hidden; margin-bottom: 10px; }
 #calib-bar { height: 100%; width: 0; background: var(--cyan); transition: width .15s; }
 @media (max-width: 640px) { #panel-holo { width: calc(100vw - 32px); } }
+
+/* ===== Lot 5 : mail, dictée ===== */
+#panel-mail { width: 400px; }
+#panel-mail input, #panel-mail textarea { width: 100%; box-sizing: border-box; background: rgba(0,16,24,.7); color: #e6fbff; border: 1px solid rgba(63,224,255,.35); border-radius: 6px; padding: 6px 8px; font: inherit; margin-bottom: 6px; }
+#panel-mail textarea { resize: vertical; min-height: 120px; }
+#dictation { position: fixed; left: 50%; bottom: 120px; transform: translateX(-50%); z-index: 55; width: min(620px, calc(100vw - 32px)); background: rgba(0,16,24,.9); border: 1px solid #ff5a5a; border-radius: 10px; padding: 10px 14px; }
+#dictation b { color: #ff5a5a; letter-spacing: .08em; }
+#dictation-text { margin-top: 6px; max-height: 30vh; overflow: auto; white-space: pre-wrap; }
+@media (max-width: 640px) { #panel-mail { width: calc(100vw - 32px); } }

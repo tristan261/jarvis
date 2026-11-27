@@ -50,6 +50,7 @@ const Jarvis = {
     Weather.refresh();
     setInterval(() => Weather.refresh(), 15 * 60 * 1000);
     setInterval(() => { Timers.tick(); Reminders.tick(); Jobs.tick(); this.checkWindow(); }, 500);
+    setInterval(() => Proactive.tick(), 2000);
     if (Providers.available().length) HUD.indicator('ai', true);
     Brain.warmup();          // ouvre la connexion Groq à l'avance
     Voice.warmup();          // charge le moteur vocal à l'avance
@@ -184,6 +185,7 @@ const Jarvis = {
     // Monsieur reparle pendant que Jarvis réfléchit (avant de répondre) : la nouvelle demande remplace l'ancienne
     if (this.busy && !Voice.speaking && !this.waking && text.trim().split(/\s+/).length >= 2) { this.interrupt(); Diag.error('conversation', 'demande remplacée par : ' + text); }
     if (this.busy || Voice.speaking || this.waking) { Captions.show(text, 'ignored'); return; }
+    if (Dictation.active) { Dictation.hear(text); return; }     // dictée : tout est noté, sans mot d'éveil
     const m = text.match(WAKE_RE);
     const active = this.mode === 'active' && Date.now() < this.activeUntil;
     if (m) {
@@ -298,6 +300,7 @@ const Jarvis = {
 
   announce(text) {
     this.queue.push(text);
+    if (document.hidden && typeof Notify !== 'undefined') Notify.send('J.A.R.V.I.S.', text);   // onglet en arrière-plan : notification système
     if (this.mode === 'standby') this.mode = 'active';
     this.activeUntil = Date.now() + this.ACTIVE_MS;
   },
@@ -384,6 +387,8 @@ const Settings = {
     $('#set-rate').oninput = (e) => { $('#set-rate-val').textContent = (+e.target.value).toFixed(2); };
     $('#set-theme').onchange = (e) => Themes.apply(e.target.value);
     $('#set-silence').oninput = () => this.showSilence();
+    $('#set-proactive').onchange = () => Store.set('proactive', $('#set-proactive').checked);
+    $('#set-notif').onclick = async () => { await Notify.ensure(); this.showNotif(); if (Notify.granted()) Notify.send('J.A.R.V.I.S.', 'Les notifications sont activées, Monsieur.'); };
     $('#set-calib').onclick = () => { this.close && this.close(); Calib.start(); };
     $('#set-sens').oninput = () => { this.showSens(); Store.set('handSens', +$('#set-sens').value); HandControl.resetFilters(); };
     $('#set-test-voice').onclick = () => {
@@ -467,6 +472,7 @@ const Settings = {
     this.renderMemory();
     $('#set-perf').value = HandControl.setting();
     $('#set-sens').value = Store.get('handSens', 2); this.showSens();
+    $('#set-proactive').checked = Store.get('proactive', true); this.showNotif();
     $('#set-perf-info').textContent = HandControl.benchRate != null
       ? `Mesure : ${HandControl.benchRate.toFixed(0)} analyses/s possibles sur ${HandControl.delegate} (${HandControl.model === 'lite' ? 'modèle lite' : 'modèle complet'}) → mode ${HandControl.perf ? 'Performance' : 'normal'}${HandControl.setting() === 'auto' ? ' (automatique, seuil : 25/s)' : ' (forcé)'}.`
       : 'Mesuré au premier démarrage de la main.';
@@ -475,6 +481,7 @@ const Settings = {
     $('#settings').classList.remove('hidden');
   },
   close() { $('#settings').classList.add('hidden'); },
+  showNotif() { $('#set-notif-info').textContent = !Notify.supported ? 'non disponibles sur ce navigateur' : Notification.permission === 'granted' ? '✅ activées' : Notification.permission === 'denied' ? '❌ bloquées : cadenas à gauche de l’adresse → Notifications → Autoriser' : 'pas encore autorisées'; },
   save() {
     const key = $('#set-key').value.trim();
     if (key) { if (!key.startsWith('gsk_')) { HUD.toast('La clé Groq doit commencer par « gsk_ ».'); return; } Store.set('groqkey', key); HUD.indicator('ai', true); }
@@ -520,6 +527,8 @@ window.addEventListener('DOMContentLoaded', () => {
   Captions.refresh();
   Ext.init();
   $('#calib-skip').onclick = () => Calib.skip();
+  ['mail-to', 'mail-subject', 'mail-body'].forEach((id) => $('#' + id).addEventListener('input', () => Mail.sync()));
+  $('#mail-copy').onclick = () => { Mail.sync(); navigator.clipboard.writeText(`${Mail.last.subject}\n\n${Mail.last.body}`).then(() => HUD.toast('Mail copié.', 1500)).catch(() => {}); };
   $('#holo-kind').onchange = () => Holo.open($('#holo-kind').value).catch((e) => Jarvis.announce && Jarvis.announce(Problems.explain('hologramme', e)));
   $('#tabs-refresh').onclick = () => Tabs.refresh();
   $('#tabs-sort').onclick = () => runExtAction({ type: 'onglets_ranger' }).then((t) => HUD.toast(t)).catch((e) => Problems.explain('extension', e));

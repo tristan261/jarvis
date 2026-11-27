@@ -1,6 +1,6 @@
 // Diagnostic intégré : journal des événements, messages d'erreur clairs (oral + écran), rapport de bug.
 // Chargé en premier : il enregistre tout ce qui se passe, y compris les erreurs de la console et du réseau.
-const VERSION = '2026.11.28-lot4';
+const VERSION = '2026.11.28-lot5';
 
 // Masque toute clé ou jeton dans un texte (le rapport ne doit JAMAIS contenir de clé API)
 function scrub(text) {
@@ -137,7 +137,7 @@ const Problems = {
   WHERE: {
     conversation: 'Conversation', vision: 'Vision', ecran: 'Analyse d’écran', meteo: 'Météo', radio: 'Radio', wikipedia: 'Wikipédia',
     recherche_web: 'Recherche web', camera: 'Caméra', micro: 'Micro', main: 'Contrôle à la main', presence: 'Détection de présence',
-    extension: 'Extension Chrome', mail: 'Mail', protocole: 'Protocole', notification: 'Notifications', hologramme: 'Hologramme 3D', holo: 'Hologramme 3D', holo_ville: 'Hologramme 3D', calibrer: 'Calibration'
+    extension: 'Extension Chrome', mail: 'Mail', protocole: 'Protocole', notification: 'Notifications', hologramme: 'Hologramme 3D', holo: 'Hologramme 3D', holo_ville: 'Hologramme 3D', calibrer: 'Calibration', conversion: 'Conversion', traduction: 'Traduction', briefing: 'Briefing', protocole_creer: 'Protocole'
   },
 
   // Renvoie { speech, screen } : une phrase courte à dire et une explication à afficher

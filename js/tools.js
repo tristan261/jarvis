@@ -77,6 +77,7 @@ const Timers = {
   save() { Store.set('timers', this.list); this.render(); },
   add(sec, label, kind) {
     sec = Math.max(1, Math.round(sec));
+    if (sec >= 60 && typeof Notify !== 'undefined') Notify.ensure();
     this.list.push({ id: Date.now() + Math.random(), end: Date.now() + sec * 1000, dur: sec, label: label || fmtDuration(sec), kind: kind || 'normal' });
     this.save();
   },
@@ -137,7 +138,7 @@ const Timers = {
 const Reminders = {
   list: Store.get('reminders', []),
   save() { Store.set('reminders', this.list); this.render(); },
-  add(at, text) { this.list.push({ id: Date.now() + Math.random(), at, text }); this.list.sort((a, b) => a.at - b.at); this.save(); },
+  add(at, text) { Notify.ensure(); this.list.push({ id: Date.now() + Math.random(), at, text, created: Date.now() }); this.list.sort((a, b) => a.at - b.at); this.save(); },
   remove(id) { this.list = this.list.filter((r) => r.id !== id); this.save(); },
   tick() {
     const now = Date.now();
@@ -362,7 +363,20 @@ async function runActions(actions) {
           if (r) followUps.push(r);
           break;
         }
-        case 'protocole': followUps.push(/^(fin|stop|arr|desact|désact|annul)/i.test(tx) ? Protocols.deactivate() : Protocols.activateByText(tx)); break;
+        case 'protocole': {
+          const own = !/^(fin|stop|arr|desact|désact|annul)/i.test(tx) && CustomProtocols.find(tx);
+          followUps.push(own ? await CustomProtocols.run(own) : /^(fin|stop|arr|desact|désact|annul)/i.test(tx) ? Protocols.deactivate() : Protocols.activateByText(tx));
+          break;
+        }
+        case 'protocole_creer': followUps.push(CustomProtocols.create(tx)); break;
+        case 'protocole_suppr': followUps.push(CustomProtocols.remove(tx)); break;
+        case 'protocoles_liste': followUps.push(CustomProtocols.spokenList()); break;
+        case 'calcul': followUps.push(Calc.answer(tx) || 'Je n’ai pas su calculer cela, Monsieur.'); break;
+        case 'conversion': followUps.push(await Convert.answer(tx) || 'Je ne connais pas cette conversion, Monsieur.'); break;
+        case 'traduction': { const [txt, lang] = tx.split('|'); followUps.push(await Translate.run(txt, lang)); break; }
+        case 'dictee': followUps.push(Dictation.start()); break;
+        case 'mail': followUps.push(await Mail.compose(tx)); break;
+        case 'briefing': followUps.push(await Briefing.full()); break;
         case 'theme': followUps.push(Themes.applyByText(tx)); break;
         case 'tache_ajout': if (tx) { Todo.add(tx); Panels.open('panel-tasks'); } break;
         case 'tache_fait': {
