@@ -16,32 +16,35 @@ const { chromium } = require('playwright');
     const sp = Voice.speak.bind(Voice); Voice.speak = (x, cb) => { T.push({ ev: 'speak', x, t: performance.now() }); return sp(x, cb); };
   });
 
-  // --- 2. Fin de parole : 600 ms de silence sur résultats intermédiaires ---
+  // --- 2. Fin de parole : 1,2 s de silence (réglable) ; ~0,7 s si Chrome a déjà finalisé ---
   const ep = await p.evaluate(async () => {
-    const got = []; const orig = Ears.onFinal; Ears.paused = false; Ears.consumed = 0;
+    const got = []; const orig = Ears.onFinal; Ears.paused = false;
     Ears.onFinal = (t, tEnd) => got.push({ t, at: performance.now(), tEnd });
-    const R = (txt, fin) => { const r = [{ transcript: txt }]; r.isFinal = fin; return r; };
-    const t0 = performance.now();
-    Ears.handleResult([R('quelle', false)]); await new Promise(r => setTimeout(r, 200));
-    Ears.handleResult([R('quelle heure est', false)]); await new Promise(r => setTimeout(r, 200));
-    Ears.handleResult([R('quelle heure est-il', false)]); const tLast = performance.now();
-    await new Promise(r => setTimeout(r, 900));
+    let R = [];
+    const set = (i, txt, fin) => { const r = [{ transcript: txt }]; r.isFinal = fin; R[i] = r; Ears.onResult({ resultIndex: i, results: R }); };
+    const fresh = () => { R = []; Ears.cur = []; Ears.base = []; Ears.pending = ''; Ears.carry = ''; got.length = 0; };
+    fresh();
+    set(0, 'quelle', false); await new Promise(r => setTimeout(r, 200));
+    set(0, 'quelle heure est', false); await new Promise(r => setTimeout(r, 200));
+    set(0, 'quelle heure est-il', false); const tLast = performance.now();
+    await new Promise(r => setTimeout(r, 1500));
     const a = got[0] ? { txt: got[0].t, delay: Math.round(got[0].at - tLast) } : null;
-    // Chrome finalise avant 600 ms → transmis immédiatement
-    got.length = 0; Ears.consumed = 0;
-    Ears.handleResult([R('ouvre youtube', false)]); await new Promise(r => setTimeout(r, 100));
-    const t1 = performance.now(); Ears.handleResult([R('ouvre youtube', true)]);
+    // Chrome a déjà finalisé (il a lui-même détecté une pause) → délai réduit
+    fresh();
+    set(0, 'ouvre youtube', false); await new Promise(r => setTimeout(r, 100));
+    const t1 = performance.now(); set(0, 'ouvre youtube', true);
+    await new Promise(r => setTimeout(r, 1000));
     const bres = got[0] ? { txt: got[0].t, delay: Math.round(got[0].at - t1) } : null;
-    // Le résultat final tardif de Chrome pour la même phrase n'est pas retransmis
-    got.length = 0; Ears.consumed = 0;
-    const r1 = [R('mets une radio', false)]; Ears.handleResult(r1); await new Promise(r => setTimeout(r, 700));
-    Ears.handleResult([R('mets une radio jazz', true)]);
+    // Chrome finalise après coup la même phrase : pas de second envoi
+    fresh();
+    set(0, 'mets une radio', false); await new Promise(r => setTimeout(r, 1400));
+    set(0, 'mets une radio', true); await new Promise(r => setTimeout(r, 1400));
     const dup = got.length;
     Ears.onFinal = orig;
     return { a, b: bres, dup };
   });
-  ok('Fin de parole après 600 ms de silence', ep.a && ep.a.txt === 'quelle heure est-il' && ep.a.delay >= 590 && ep.a.delay < 700, JSON.stringify(ep.a));
-  ok('Finale Chrome transmise sans attendre', ep.b && ep.b.delay < 20, JSON.stringify(ep.b));
+  ok('Fin de parole après 1,2 s de silence', ep.a && ep.a.txt === 'quelle heure est-il' && ep.a.delay >= 1190 && ep.a.delay < 1320, JSON.stringify(ep.a));
+  ok('Finale Chrome : délai réduit (~0,7 s)', ep.b && ep.b.delay >= 690 && ep.b.delay < 800, JSON.stringify(ep.b));
   ok('Pas de doublon quand Chrome finalise après coup', ep.dup === 1, 'transmissions : ' + ep.dup);
 
   // --- 3. Commandes locales : pas d'appel Groq, réponse immédiate ---

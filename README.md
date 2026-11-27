@@ -71,3 +71,9 @@ Le chrono de debug (⚙) affiche les analyses/s de la main.
 
 ## Tests automatiques
 Dossier `tests/` (non publié sur le site) : `lot1.test.js`, `fonctions.test.js`, `reactivite.test.js` (+ `faux-groq.js`), `appareil-lent.test.js`, `precision-main.test.js`, `deplacement-panneaux.test.js`.
+
+## Reconnaissance vocale
+- Chaque morceau renvoyé par Chrome est suivi individuellement : la phrase est assemblée en entier (finals + intermédiaires), sans doublon, même quand Chrome réutilise un morceau ou redémarre l'écoute en pleine phrase.
+- La phrase part après **1,2 s de silence** (réglable dans ⚙ de 0,6 à 2,5 s) ; tant que le texte change, Jarvis attend.
+- Le mot « Jarvis » est retiré où qu'il soit (début, milieu, fin) sans toucher au reste ; « hey / dis / ok » ne sont retirés que s'ils précèdent « Jarvis ».
+- ⚙ → « Afficher ce que Jarvis entend » : sous-titres en direct (J'ENTENDS…, ÉCHO IGNORÉ, ENVOYÉ « … », IGNORÉ) pour voir exactement où ça coupe.

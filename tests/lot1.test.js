@@ -157,25 +157,23 @@ const URL = process.argv[2] || 'http://localhost:8771/';
   await p.evaluate(() => { SPOKEN.length = 0; Jarvis.handle('comment naissent les étoiles', performance.now()); });
   await p.waitForFunction(() => Voice.speaking && SPOKEN.length >= 1, null, { timeout: 8000 });
   const echo = await p.evaluate(() => {
-    const R = (txt, fin) => { const x = [{ transcript: txt }]; x.isFinal = fin; return x; };
-    Ears.consumed = 0; Ears.lastLen = 0; Ears.paused = false;
+    window.__R = [];
+    window.__set = (i, txt, fin) => { const r = [{ transcript: txt }]; r.isFinal = fin; __R[i] = r; Ears.onResult({ resultIndex: i, results: __R }); };
+    Ears.paused = false;
     // Le micro capte la voix de Jarvis lui-même (écho)
     const words = Voice.spokenText.trim().split(' ').slice(0, 6).join(' ');
-    Ears.handleResult([R(words, false)]);
+    __set(0, words, false);
     const still = Voice.speaking;
-    Ears.handleResult([R(words, true)]);
+    __set(0, words, true);
     return { words, still: still && Voice.speaking };
   });
   ok('Écho de sa propre voix ignoré (Jarvis continue)', echo.still, echo.words);
   const barge = await p.evaluate(async () => {
-    const R = (txt, fin) => { const x = [{ transcript: txt }]; x.isFinal = fin; return x; };
     const before = SPOKEN.length;
-    const live = [R('écho', true), R('attends quelle heure est-il', false)];
-    Ears.handleResult(live);
+    __set(1, 'attends quelle heure est-il', false);      // Monsieur parle par-dessus
     const stopped = !Voice.speaking && HUD.state === 'listening';
-    live[1] = R('attends quelle heure est-il', true);
-    Ears.handleResult(live);
-    await new Promise((r) => setTimeout(r, 1800));            // le flux de Groq aurait dû continuer pendant ce temps
+    __set(1, 'attends quelle heure est-il', true);
+    await new Promise((r) => setTimeout(r, 2200));        // le flux de Groq aurait dû continuer pendant ce temps
     const after = SPOKEN.slice(before);
     return { stopped, before, after };
   });

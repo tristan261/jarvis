@@ -32,6 +32,7 @@ const Jarvis = {
     if (Ears.init()) {
       Ears.onFinal = (t, tEnd) => this.onHeard(t, tEnd);
       Ears.onBarge = (t) => this.isBargeIn(t) && this.interrupt();
+      Ears.onHear = (t, state) => Captions.show(t, state);
       Ears.onInterim = (t) => { HUD.interim(t); if (this.mode === 'standby' && WAKE_RE.test(t)) HUD.setState('listening'); };
       Ears.start();
     } else {
@@ -165,13 +166,25 @@ const Jarvis = {
   },
 
   // ---------- Écoute ----------
+  // Retire le mot « Jarvis » sans toucher au reste de la phrase.
+  // Les mots d'appel AVANT « Jarvis » (« hey », « dis », « ok »…) sont retirés ; ceux APRÈS sont gardés
+  // (« Jarvis, dis-moi l'heure » → « dis-moi l'heure »).
+  stripWake(text) {
+    const m = text.match(WAKE_RE);
+    if (!m) return null;
+    let before = text.slice(0, m.index).trim(), after = text.slice(m.index + m[0].length).trim();
+    if (/^(hey|hé|eh|ok|okay|dis|dites|salut|bonjour|bonsoir|allez|allô|allo|alors|euh|oh)?[\s,!.?]*$/i.test(before)) before = '';
+    after = after.replace(/^[\s,.!?;:]+/, '');
+    return (before + ' ' + after).replace(/\s+/g, ' ').replace(/[\s,;:]+$/, '').trim();
+  },
+
   onHeard(text, tEnd) {
     HUD.interim('');
-    if (this.busy || Voice.speaking || this.waking) return;
+    if (this.busy || Voice.speaking || this.waking) { Captions.show(text, 'ignored'); return; }
     const m = text.match(WAKE_RE);
     const active = this.mode === 'active' && Date.now() < this.activeUntil;
     if (m) {
-      const rest = (text.slice(0, m.index) + ' ' + text.slice(m.index + m[0].length)).replace(/^[\s,.!?]+|[\s,]+$/g, '').replace(/^(hey|hé|eh|ok|dis|salut|bonjour)\s*[,!]?\s*/i, '').trim();
+      const rest = this.stripWake(text);
       if (rest.length > 2) {
         if (View.current === 'sleep' && !/^(d[ée]sactive|deactivate)/i.test(rest)) this.wake(rest);
         else { this.goActive(); this.handle(rest, tEnd); }
@@ -180,6 +193,7 @@ const Jarvis = {
       this.handle(text, tEnd);
     } else if (this.mode === 'standby') {
       HUD.setState('standby');
+      Captions.show(text, 'nowake');
     }
   },
 
@@ -332,6 +346,29 @@ const Debug = {
   }
 };
 
+// ---------- Sous-titres : ce que Jarvis entend (option de ⚙) ----------
+const Captions = {
+  enabled() { return Store.get('showHearing', false); },
+  refresh() { $('#captions').classList.toggle('hidden', !this.enabled()); },
+  show(text, state) {
+    if (!this.enabled()) return;
+    const el = $('#captions'); el.classList.remove('hidden');
+    const live = el.querySelector('.cl'), sent = el.querySelector('.cs');
+    const labels = { live: 'J’ENTENDS', echo: 'ÉCHO IGNORÉ', sent: 'ENVOYÉ', ignored: 'IGNORÉ (Jarvis occupé)', nowake: 'IGNORÉ (dites « Jarvis »)' };
+    if (state === 'live' || state === 'echo') {
+      live.className = 'cl ' + state;
+      live.innerHTML = `<b>${labels[state]}</b> `; live.appendChild(document.createTextNode(text));
+      clearTimeout(this._t); this._t = setTimeout(() => { live.innerHTML = ''; }, 4000);
+    } else {
+      live.innerHTML = '';
+      const row = document.createElement('div'); row.className = 'cr ' + state;
+      row.innerHTML = `<b>${labels[state]}</b> `; row.appendChild(document.createTextNode('« ' + text + ' »'));
+      sent.prepend(row);
+      while (sent.children.length > 3) sent.lastChild.remove();
+    }
+  }
+};
+
 // ---------- Réglages ----------
 const Settings = {
   installPrompt: null,
@@ -341,6 +378,7 @@ const Settings = {
     $('#set-thr').oninput = (e) => { Clap.setThreshold(+e.target.value); this.showThr(); };
     $('#set-rate').oninput = (e) => { $('#set-rate-val').textContent = (+e.target.value).toFixed(2); };
     $('#set-theme').onchange = (e) => Themes.apply(e.target.value);
+    $('#set-silence').oninput = () => this.showSilence();
     $('#set-sens').oninput = () => { this.showSens(); Store.set('handSens', +$('#set-sens').value); HandControl.resetFilters(); };
     $('#set-test-voice').onclick = () => {
       Voice.voice = Voice.voices.find((v) => v.name === $('#set-voice').value) || Voice.voice;
@@ -372,6 +410,7 @@ const Settings = {
       li.appendChild(x); ul.appendChild(li);
     });
   },
+  showSilence() { $('#set-silence-val').textContent = (+$('#set-silence').value / 1000).toFixed(1).replace('.', ',') + ' s'; },
   showSens() {
     const v = +$('#set-sens').value;
     $('#set-sens-val').textContent = ['', 'très précis', 'précis (recommandé)', 'normal', 'rapide', 'très rapide'][v];
@@ -401,6 +440,8 @@ const Settings = {
     $('#set-face').checked = Store.get('presence', true);
     $('#set-debug').checked = Debug.enabled;
     $('#set-barge').checked = Store.get('bargeIn', true);
+    $('#set-captions').checked = Store.get('showHearing', false);
+    $('#set-silence').value = Store.get('silenceMs', 1200); this.showSilence();
     $('#set-gemini').value = '';
     $('#set-gemini').placeholder = Store.get('geminikey', '') ? '•••••• (enregistrée — laissez vide pour la garder)' : '(aucune)';
     this.renderMemory();
@@ -427,6 +468,8 @@ const Settings = {
     Store.set('handControl', cam); Store.set('presence', face);
     Debug.setEnabled($('#set-debug').checked);
     Store.set('bargeIn', $('#set-barge').checked);
+    Store.set('showHearing', $('#set-captions').checked); Captions.refresh();
+    Store.set('silenceMs', +$('#set-silence').value);
     const gk = $('#set-gemini').value.trim();
     if (gk) { Store.set('geminikey', gk); Providers.cooldown.gemini = 0; Brain.warmup(); HUD.indicator('ai', true); }
     Store.set('perfMode', $('#set-perf').value);
@@ -454,6 +497,7 @@ window.addEventListener('DOMContentLoaded', () => {
   Radio.init();
   Help.render();
   Debug.setEnabled(Debug.enabled);
+  Captions.refresh();
   Notes.render(); Timers.render(); Reminders.render(); Todo.render(); Jobs.render();
 
   // Formulaires et boutons des panneaux

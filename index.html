@@ -169,6 +169,7 @@
 </div>
 
 <div id="debug-chrono" class="hidden"></div>
+<div id="captions" class="hidden"><div class="cl"></div><div class="cs"></div></div>
 <div id="flash"></div>
 <div id="toast"></div>
 
@@ -229,6 +230,10 @@
     <small class="muted" id="set-perf-info"></small>
     <label class="check"><input id="set-face" type="checkbox"> Détection de présence (« Bon retour, Monsieur »)</label>
     <label class="check"><input id="set-debug" type="checkbox"> Chrono de debug (temps de réponse)</label>
+    <label>Silence avant que Jarvis réponde : <b id="set-silence-val"></b></label>
+    <input id="set-silence" type="range" min="600" max="2500" step="100">
+    <small class="muted">Augmentez si Jarvis vous coupe quand vous faites une pause en parlant.</small>
+    <label class="check"><input id="set-captions" type="checkbox"> Afficher ce que Jarvis entend (sous-titres en direct)</label>
     <label class="check"><input id="set-barge" type="checkbox"> M’interrompre quand je parle (meilleur avec un casque ou des écouteurs)</label>
     <label>Ce que Jarvis sait de vous</label>
     <div id="mem-box"><div id="mem-summary" class="muted"></div><ul id="mem-facts"></ul></div>
